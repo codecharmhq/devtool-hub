@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tailwind Inspector</title>
+  <style>
+    /* ============================
+       Tailwind Inspector — Popup
+       ============================ */
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      width: 320px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #1e1e2e;
+      color: #cdd6f4;
+      font-size: 13px;
+      line-height: 1.5;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* --- Header --- */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px 10px;
+      background: #181825;
+      border-bottom: 1px solid #313244;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-icon {
+      background: #6366f1;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 7px;
+      border-radius: 5px;
+      letter-spacing: 0.5px;
+    }
+
+    .logo-text {
+      font-weight: 700;
+      font-size: 15px;
+      color: #cdd6f4;
+    }
+
+    .version {
+      font-size: 10px;
+      color: #585b70;
+      font-weight: 500;
+    }
+
+    /* --- Main Content --- */
+    .content {
+      padding: 16px;
+    }
+
+    /* --- Toggle Section --- */
+    .toggle-section {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .toggle-label .key-hint {
+      font-size: 10px;
+      font-weight: 400;
+      color: #585b70;
+      background: #313244;
+      padding: 1px 6px;
+      border-radius: 3px;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background: #45475a;
+      border-radius: 24px;
+      transition: background 0.25s;
+    }
+
+    .slider::before {
+      content: '';
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 3px;
+      bottom: 3px;
+      background: #cdd6f4;
+      border-radius: 50%;
+      transition: transform 0.25s, background 0.25s;
+    }
+
+    .switch input:checked + .slider {
+      background: #6366f1;
+    }
+
+    .switch input:checked + .slider::before {
+      transform: translateX(20px);
+      background: #fff;
+    }
+
+    /* --- Status --- */
+    .status-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: #181825;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #585b70;
+      transition: background 0.3s;
+    }
+
+    .status-dot.active {
+      background: #a6e3a1;
+      box-shadow: 0 0 8px rgba(166, 227, 161, 0.4);
+    }
+
+    .status-text {
+      font-size: 13px;
+      font-weight: 500;
+      color: #a6adc8;
+    }
+
+    .status-text.active {
+      color: #a6e3a1;
+    }
+
+    /* --- Element Preview --- */
+    .element-preview {
+      display: none;
+      padding: 10px 14px;
+      background: #181825;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    .element-preview.visible {
+      display: block;
+    }
+
+    .preview-header {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #6c7086;
+      margin-bottom: 4px;
+    }
+
+    .preview-tag {
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 13px;
+      font-weight: 600;
+      color: #89b4fa;
+    }
+
+    .preview-classes {
+      font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+      font-size: 11px;
+      color: #a6e3a1;
+      margin-top: 2px;
+      word-break: break-all;
+    }
+
+    .preview-count {
+      font-size: 11px;
+      color: #a6adc8;
+      margin-top: 4px;
+    }
+
+    /* --- Quick Actions --- */
+    .actions {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .actions button {
+      flex: 1;
+      padding: 8px 12px;
+      border: none;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      font-family: inherit;
+    }
+
+    .actions button:active {
+      transform: scale(0.96);
+    }
+
+    .btn-copy {
+      background: #45475a;
+      color: #cdd6f4;
+    }
+
+    .btn-copy:hover {
+      background: #585b70;
+    }
+
+    .btn-copy:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-settings {
+      background: transparent;
+      color: #6c7086;
+      border: 1px solid #313244 !important;
+      flex: 0 0 auto;
+      padding: 8px 10px !important;
+    }
+
+    .btn-settings:hover {
+      background: #313244;
+      color: #cdd6f4;
+    }
+
+    /* --- Settings Panel --- */
+    .settings-panel {
+      display: none;
+      padding: 12px 14px;
+      background: #181825;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    .settings-panel.visible {
+      display: block;
+    }
+
+    .settings-title {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #6c7086;
+      margin-bottom: 8px;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 0;
+    }
+
+    .setting-row label {
+      font-size: 12px;
+      color: #a6adc8;
+    }
+
+    .setting-row input[type="checkbox"] {
+      accent-color: #6366f1;
+    }
+
+    /* --- Features --- */
+    .features {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px 14px;
+      background: #181825;
+      border-radius: 8px;
+      margin-bottom: 14px;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: #6c7086;
+    }
+
+    .feature-item .icon {
+      width: 16px;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    /* --- Footer --- */
+    .footer {
+      text-align: center;
+      padding-top: 8px;
+      border-top: 1px solid #313244;
+    }
+
+    .footer .price {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f5c2e7;
+    }
+
+    .footer .sub {
+      font-size: 10px;
+      color: #585b70;
+    }
+
+    /* --- Toast --- */
+    .toast {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #a6e3a1;
+      color: #1e1e2e;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.25s;
+      pointer-events: none;
+    }
+
+    .toast.visible {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="logo">
+      <span class="logo-icon">TW</span>
+      <span class="logo-text">Tailwind Inspector</span>
+    </div>
+    <span class="version">v1.0</span>
+  </div>
+
+  <div class="content">
+    <!-- Toggle -->
+    <div class="toggle-section">
+      <div class="toggle-label">
+        Inspector
+        <span class="key-hint">Ctrl+Shift+I</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="toggleInspector">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <!-- Status -->
+    <div class="status-row">
+      <div class="status-dot" id="statusDot"></div>
+      <span class="status-text" id="statusText">Inactive — hover any element</span>
+    </div>
+
+    <!-- Element Preview -->
+    <div class="element-preview" id="elementPreview">
+      <div class="preview-header">Last Inspected</div>
+      <div class="preview-tag" id="previewTag">&lt;div&gt;</div>
+      <div class="preview-classes" id="previewClasses"></div>
+      <div class="preview-count" id="previewCount">0 classes</div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="actions">
+      <button class="btn-copy" id="btnCopy" disabled>Copy Classes</button>
+      <button class="btn-settings" id="btnSettings" title="Settings">&#9881;</button>
+    </div>
+
+    <!-- Settings -->
+    <div class="settings-panel" id="settingsPanel">
+      <div class="settings-title">Settings</div>
+      <div class="setting-row">
+        <label for="exactMatch">High precision color matching</label>
+        <input type="checkbox" id="exactMatch">
+      </div>
+      <div class="setting-row">
+        <label for="showExisting">Show existing Tailwind classes</label>
+        <input type="checkbox" id="showExisting" checked>
+      </div>
+    </div>
+
+    <!-- Features -->
+    <div class="features">
+      <div class="feature-item"><span class="icon">&#9670;</span> Hover any element to see Tailwind equivalents</div>
+      <div class="feature-item"><span class="icon">&#9670;</span> Click to pin element for detailed inspection</div>
+      <div class="feature-item"><span class="icon">&#9670;</span> Press <kbd style="background:#313244;padding:0 4px;border-radius:2px;color:#cdd6f4;">Esc</kbd> to deactivate</div>
+      <div class="feature-item"><span class="icon">&#9670;</span> Reverse-engineers computed CSS styles</div>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <span class="price">$29 — Lifetime license</span>
+      <span class="sub"> &middot; one-time payment</span>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

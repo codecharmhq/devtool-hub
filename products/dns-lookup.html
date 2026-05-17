@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DNSLookup — DNS Record Lookup Tool</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:900px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:6px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px}
+input[type="text"],textarea,select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600;margin-right:4px}
+.tag-a{background:rgba(59,130,246,0.15);color:#60a5fa}
+.tag-aaaa{background:rgba(139,92,246,0.15);color:#a78bfa}
+.tag-cname{background:rgba(34,197,94,0.15);color:#4ade80}
+.tag-mx{background:rgba(245,158,11,0.15);color:#fbbf24}
+.tag-txt{background:rgba(148,163,184,0.15);color:#cbd5e1}
+.tag-ns{background:rgba(236,72,153,0.15);color:#f472b6}
+.tag-soa{background:rgba(20,184,166,0.15);color:#2dd4bf}
+.record-row{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:6px;margin-bottom:4px;font-family:'Cascadia Code','Fira Code',monospace;font-size:13px}
+.record-row .name{flex:2;color:var(--text);word-break:break-all}
+.record-row .ttl{flex:0 0 60px;color:var(--text2);text-align:center}
+.record-row .type-badge{flex:0 0 60px}
+.record-row .value{flex:3;color:var(--green);word-break:break-all}
+.error-box{background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);border-radius:8px;padding:14px;color:var(--red);font-size:13px}
+.loading{text-align:center;padding:20px;color:var(--text2)}
+.spinner{display:inline-block;width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.preset-btn{padding:4px 12px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:12px;transition:all .15s}
+.preset-btn:hover{border-color:var(--accent);color:var(--text)}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>DNSLookup</h1>
+  <p>DNS record lookup — A, AAAA, CNAME, MX, TXT, NS, SOA</p>
+</header>
+<div class="container">
+  <div class="card">
+    <h2>Lookup DNS Records</h2>
+    <div class="row" style="margin-bottom:12px">
+      <input type="text" id="domain" placeholder="Enter domain name (e.g., github.com)" style="flex:3">
+      <select id="type" style="flex:1;min-width:100px">
+        <option value="A">A</option>
+        <option value="AAAA">AAAA</option>
+        <option value="CNAME">CNAME</option>
+        <option value="MX">MX</option>
+        <option value="TXT">TXT</option>
+        <option value="NS">NS</option>
+        <option value="SOA">SOA</option>
+        <option value="ALL">ALL</option>
+      </select>
+    </div>
+    <div class="row">
+      <button class="btn btn-primary" onclick="lookup()">Lookup</button>
+      <button class="btn btn-outline btn-sm" onclick="lookupBatch()">Batch Lookup</button>
+      <button class="btn btn-outline btn-sm" onclick="copyResults()">Copy Results</button>
+    </div>
+    <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
+      <span class="preset-btn" onclick="usePreset('github.com')">github.com</span>
+      <span class="preset-btn" onclick="usePreset('google.com')">google.com</span>
+      <span class="preset-btn" onclick="usePreset('cloudflare.com')">cloudflare.com</span>
+      <span class="preset-btn" onclick="usePreset('npmjs.com')">npmjs.com</span>
+      <span class="preset-btn" onclick="usePreset('stackoverflow.com')">stackoverflow.com</span>
+    </div>
+  </div>
+
+  <div class="card" id="batchCard" style="display:none">
+    <h2>Batch Lookup</h2>
+    <textarea id="batchDomains" placeholder="Enter domains, one per line"></textarea>
+    <button class="btn btn-primary" style="margin-top:8px" onclick="doBatch()">Lookup All</button>
+  </div>
+
+  <div id="results"></div>
+</div>
+<footer>Powered by DevStore &copy; 2026 — $4 lifetime tool</footer>
+<script>
+const API_BASE = 'https://dns.google/resolve';
+const CORS_PROXY = 'https://api.allorigins.win/raw?url=';
+
+async function lookup(domain) {
+  if (!domain) domain = document.getElementById('domain').value.trim();
+  if (!domain) { toast('Enter a domain name', 'error'); return; }
+  const type = document.getElementById('type').value;
+  const resultsDiv = document.getElementById('results');
+  resultsDiv.innerHTML = `<div class="loading"><span class="spinner"></span>Looking up ${domain}...</div>`;
+
+  try {
+    let url = `${API_BASE}?name=${encodeURIComponent(domain)}`;
+    if (type !== 'ALL') url += `&type=${type}`;
+
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`DNS API returned ${resp.status}`);
+    const data = await resp.json();
+
+    if (!data.Answer && !data.Authority) {
+      resultsDiv.innerHTML = `<div class="card"><p style="color:var(--text2)">No records found for ${domain}</p></div>`;
+      return;
+    }
+
+    renderResults(data, domain);
+  } catch (e) {
+    // Fallback to CORS proxy
+    try {
+      let url2 = `${API_BASE}?name=${encodeURIComponent(domain)}`;
+      if (type !== 'ALL') url2 += `&type=${type}`;
+      const resp = await fetch(CORS_PROXY + encodeURIComponent(url2));
+      if (!resp.ok) throw e;
+      const data = await resp.json();
+      renderResults(data, domain);
+    } catch (e2) {
+      document.getElementById('results').innerHTML =
+        `<div class="error-box">Lookup failed: ${e.message}. Check your network or try a different domain.</div>`;
+    }
+  }
+}
+
+function renderResults(data, domain) {
+  const allAnswers = data.Answer || [];
+  const nsRecords = data.Authority || [];
+  const questions = data.Question || [];
+
+  let html = `<div class="card"><h2>Results for ${domain}</h2>`;
+
+  if (allAnswers.length > 0) {
+    html += '<div style="margin-bottom:12px;font-size:13px;color:var(--text2)">Answer Records</div>';
+    allAnswers.forEach(r => {
+      html += renderRecord(r);
+    });
+  }
+
+  if (nsRecords.length > 0) {
+    html += '<div style="margin:12px 0;font-size:13px;color:var(--text2)">Authority Records</div>';
+    nsRecords.forEach(r => {
+      html += renderRecord(r);
+    });
+  }
+
+  if (questions.length > 0) {
+    html += `<div style="margin-top:12px;font-size:12px;color:var(--text2)">Question: ${questions[0].name} (${questions[0].type})</div>`;
+  }
+
+  html += '</div>';
+  document.getElementById('results').innerHTML = html;
+  document.getElementById('results').dataset.lastDomain = domain;
+}
+
+function renderRecord(r) {
+  const type = r.type;
+  const tagClass = `tag-${type.toLowerCase()}`;
+  let value = r.data;
+  if (type === 'MX') value = `Priority ${r.preference || '?'} → ${r.data}`;
+  if (type === 'SOA') value = `mname: ${r.mname || '?'}, rname: ${r.rname || '?'}`;
+
+  return `<div class="record-row">
+    <span class="name">${r.name}</span>
+    <span class="ttl">${r.TTL || '?'}s</span>
+    <span class="type-badge"><span class="tag ${tagClass}">${type}</span></span>
+    <span class="value">${value}</span>
+  </div>`;
+}
+
+function lookupBatch() {
+  const card = document.getElementById('batchCard');
+  card.style.display = card.style.display === 'none' ? 'block' : 'none';
+}
+
+async function doBatch() {
+  const text = document.getElementById('batchDomains').value.trim();
+  if (!text) { toast('Enter domains first', 'error'); return; }
+  const domains = text.split('\n').map(d => d.trim()).filter(Boolean);
+  if (domains.length === 0) return;
+
+  const type = document.getElementById('type').value;
+  const resultsDiv = document.getElementById('results');
+  resultsDiv.innerHTML = `<div class="loading"><span class="spinner"></span>Looking up ${domains.length} domains...</div>`;
+
+  let allHtml = '';
+  for (const domain of domains) {
+    try {
+      let url = `${API_BASE}?name=${encodeURIComponent(domain)}`;
+      if (type !== 'ALL') url += `&type=${type}`;
+      const resp = await fetch(url);
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data.Answer || data.Authority) {
+          allHtml += `<div style="margin-top:12px"><strong style="color:var(--accent)">${domain}</strong></div>`;
+          (data.Answer || []).forEach(r => { allHtml += renderRecord(r); });
+          (data.Authority || []).forEach(r => { allHtml += renderRecord(r); });
+        } else {
+          allHtml += `<div style="margin-top:12px"><strong style="color:var(--accent)">${domain}</strong> <span style="color:var(--text2)">— no records</span></div>`;
+        }
+      } else {
+        allHtml += `<div style="margin-top:12px;color:var(--red)">${domain} — error ${resp.status}</div>`;
+      }
+    } catch (e) {
+      allHtml += `<div style="margin-top:12px;color:var(--red)">${domain} — failed</div>`;
+    }
+  }
+
+  resultsDiv.innerHTML = `<div class="card"><h2>Batch Results</h2>${allHtml}</div>`;
+}
+
+function copyResults() {
+  const resultsDiv = document.getElementById('results');
+  const text = resultsDiv.innerText || resultsDiv.textContent;
+  navigator.clipboard.writeText(text).then(() => toast('Copied!')).catch(() => toast('Copy failed', 'error'));
+}
+
+function usePreset(domain) {
+  document.getElementById('domain').value = domain;
+  lookup(domain);
+}
+
+function toast(msg, type) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : 'var(--green)';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+
+document.getElementById('domain').addEventListener('keydown', function(e) {
+  if (e.key === 'Enter') lookup();
+});
+</script>
+</body>
+</html>

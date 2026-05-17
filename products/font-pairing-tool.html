@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Font Pairing Tool — Browse & Preview Google Font Combinations</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #8b5cf6;
+  --accent-dim: rgba(139, 92, 246, 0.12);
+  --accent-light: #a78bfa;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:900px;margin:0 auto;padding:0 20px}
+
+header{text-align:center;padding:40px 20px 20px}
+header h1{font-size:2rem;font-weight:700;background:linear-gradient(135deg,var(--accent),var(--accent-light));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin-bottom:8px}
+header p{color:var(--text2);font-size:1rem}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+
+.mockup-toggle{display:flex;gap:4px;background:var(--surface);padding:4px;border-radius:8px;width:fit-content;margin:0 auto 20px}
+.mockup-toggle button{padding:8px 16px;border:none;background:transparent;color:var(--text2);cursor:pointer;border-radius:6px;font-size:13px;transition:all .15s;font-family:var(--font)}
+.mockup-toggle button.active{background:var(--accent);color:#000;font-weight:600}
+
+.preview-box{background:var(--bg);border-radius:var(--radius-sm);padding:32px;min-height:200px;transition:all .3s}
+.preview-box.light{background:#ffffff;color:#1a1a1a}
+.preview-box h2{font-family:var(--preview-heading, serif);margin-bottom:16px;line-height:1.2}
+.preview-box p{font-family:var(--preview-body, sans-serif);line-height:1.7;font-size:var(--preview-body-size, 16px)}
+
+.edit-section{margin-top:20px}
+.edit-section label{display:block;color:var(--text2);font-size:12px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.edit-section input,.edit-section textarea{width:100%;padding:12px 16px;background:var(--bg);border:2px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font);outline:none;transition:border-color .2s}
+.edit-section input:focus,.edit-section textarea:focus{border-color:var(--accent)}
+.edit-section textarea{min-height:80px;resize:vertical;margin-bottom:16px}
+
+.slider-group{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.slider-control label{display:block;color:var(--text2);font-size:12px;margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.slider-control input[type="range"]{width:100%;height:6px;-webkit-appearance:none;background:var(--surface);border-radius:3px;outline:none}
+.slider-control input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;background:var(--accent);border-radius:50%;cursor:pointer}
+.slider-value{color:var(--accent);font-size:13px;font-weight:600;margin-top:4px}
+
+.font-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:16px}
+.font-card{padding:16px;background:var(--surface);border-radius:var(--radius-sm);cursor:pointer;transition:all .15s;border:2px solid transparent}
+.font-card:hover{border-color:var(--accent-dim)}
+.font-card.active{border-color:var(--accent)}
+.font-card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.font-card-name{font-size:14px;font-weight:600;color:var(--text)}
+.font-card-fav{background:none;border:none;color:var(--text2);cursor:pointer;font-size:16px;padding:4px;transition:color .15s}
+.font-card-fav:hover,.font-card-fav.active{color:var(--red)}
+.font-card-preview{font-size:20px;color:var(--text2);margin-bottom:4px}
+.font-card-type{font-size:11px;color:var(--text2);text-transform:uppercase;letter-spacing:1px}
+
+.tabs{display:flex;gap:2px;margin-bottom:16px;background:var(--surface);border-radius:8px;padding:4px}
+.tab{padding:10px 16px;border-radius:6px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:13px;font-family:var(--font);flex:1;text-align:center;transition:all .15s}
+.tab.active{background:var(--accent);color:#000;font-weight:600}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-success{background:var(--green);color:#fff}.btn-success:hover{filter:brightness(0.85)}
+.btn-sm{padding:6px 14px;font-size:12px}
+
+.action-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+
+.css-output{margin-top:16px}
+.css-output textarea{width:100%;padding:16px;background:var(--bg);border:2px solid var(--border);border-radius:10px;color:var(--text);font-size:13px;font-family:var(--mono);line-height:1.6;min-height:140px;resize:vertical}
+
+.favorites-section{margin-top:16px}
+.fav-list{display:flex;flex-direction:column;gap:8px}
+.fav-item{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--surface);border-radius:var(--radius-sm)}
+.fav-item-info{display:flex;flex-direction:column;gap:4px}
+.fav-item-name{font-weight:600;font-size:14px}
+.fav-item-fonts{font-size:12px;color:var(--text2)}
+.fav-item-actions{display:flex;gap:4px}
+
+.search-box{position:relative;margin-bottom:16px}
+.search-box input{width:100%;padding:12px 16px 12px 44px;background:var(--surface);border:2px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;outline:none;transition:border-color .2s}
+.search-box input:focus{border-color:var(--accent)}
+.search-box::before{content:"🔍";position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:16px}
+
+.tag-filters{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px}
+.tag-filter{padding:6px 12px;border-radius:20px;font-size:12px;background:var(--surface);color:var(--text2);border:1px solid var(--border);cursor:pointer;transition:all .15s}
+.tag-filter:hover,.tag-filter.active{background:var(--accent);color:#000;border-color:var(--accent)}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.empty-state{text-align:center;padding:40px;color:var(--text2)}
+.empty-state-icon{font-size:48px;margin-bottom:16px}
+
+.related-tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.related-tools span{font-size:12px;color:var(--text2)}
+.related-tools a{font-size:12px;color:var(--accent);text-decoration:none;padding:4px 8px;background:var(--accent-dim);border-radius:4px;transition:all .15s}
+.related-tools a:hover{background:var(--accent);color:#000}
+
+footer{text-align:center;padding:40px 20px;color:var(--text2);font-size:13px}
+
+@media(max-width:768px){.container{padding:0 12px}}
+@media(max-width:500px){.card{padding:16px}.slider-group{grid-template-columns:1fr}.font-grid{grid-template-columns:1fr}.header h1{font-size:1.5rem}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Font Pairing Tool</h1>
+  <p>Browse and preview curated Google Font combinations with live editing</p>
+</header>
+
+<div class="container">
+  <div class="card">
+    <div class="mockup-toggle">
+      <button class="active" data-mode="dark">Dark Mockup</button>
+      <button data-mode="light">Light Mockup</button>
+    </div>
+    
+    <div class="tabs">
+      <button class="tab active" data-tab="preview">Preview</button>
+      <button class="tab" data-tab="browse">Browse Fonts</button>
+      <button class="tab" data-tab="favorites">Favorites</button>
+      <button class="tab" data-tab="export">Export CSS</button>
+    </div>
+    
+    <div id="preview-tab" class="tab-content">
+      <div class="preview-box" id="previewBox">
+        <h2 id="headingPreview">The quick brown fox jumps over the lazy dog</h2>
+        <p id="bodyPreview">Typography is the art and technique of arranging type to make written language legible, readable, and appealing when displayed. The arrangement of type involves selecting typefaces, point sizes, line lengths, line-spacing, and letter-spacing.</p>
+      </div>
+      
+      <div class="edit-section">
+        <label>Heading Text</label>
+        <input type="text" id="headingInput" value="The quick brown fox jumps over the lazy dog" placeholder="Enter heading text...">
+        
+        <label>Body Text</label>
+        <textarea id="bodyInput" placeholder="Enter body text...">Typography is the art and technique of arranging type to make written language legible, readable, and appealing when displayed. The arrangement of type involves selecting typefaces, point sizes, line lengths, line-spacing, and letter-spacing.</textarea>
+      </div>
+      
+      <div class="slider-group">
+        <div class="slider-control">
+          <label>Heading Size</label>
+          <input type="range" id="headingSize" min="20" max="72" value="36">
+          <div class="slider-value" id="headingSizeValue">36px</div>
+        </div>
+        <div class="slider-control">
+          <label>Heading Weight</label>
+          <input type="range" id="headingWeight" min="100" max="900" step="100" value="700">
+          <div class="slider-value" id="headingWeightValue">700</div>
+        </div>
+        <div class="slider-control">
+          <label>Body Size</label>
+          <input type="range" id="bodySize" min="12" max="24" value="16">
+          <div class="slider-value" id="bodySizeValue">16px</div>
+        </div>
+        <div class="slider-control">
+          <label>Body Weight</label>
+          <input type="range" id="bodyWeight" min="100" max="900" step="100" value="400">
+          <div class="slider-value" id="bodyWeightValue">400</div>
+        </div>
+      </div>
+      
+      <div class="action-bar">
+        <button class="btn btn-outline btn-sm" id="resetBtn">Reset to Default</button>
+        <button class="btn btn-primary btn-sm" id="addFavoriteBtn">☆ Add to Favorites</button>
+      </div>
+    </div>
+    
+    <div id="browse-tab" class="tab-content" style="display:none">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Search fonts by name or category...">
+      </div>
+      <div class="tag-filters" id="tagFilters">
+        <button class="tag-filter active" data-tag="all">All</button>
+        <button class="tag-filter" data-tag="classic">Classic</button>
+        <button class="tag-filter" data-tag="modern">Modern</button>
+        <button class="tag-filter" data-tag="display">Display</button>
+        <button class="tag-filter" data-tag="serif">Serif</button>
+        <button class="tag-filter" data-tag="sans">Sans-Serif</button>
+        <button class="tag-filter" data-tag="mono">Monospace</button>
+        <button class="tag-filter" data-tag="script">Script</button>
+      </div>
+      <div class="font-grid" id="fontGrid"></div>
+    </div>
+    
+    <div id="favorites-tab" class="tab-content" style="display:none">
+      <div id="favoritesList" class="fav-list"></div>
+      <div id="emptyFavorites" class="empty-state" style="display:none">
+        <div class="empty-state-icon">☆</div>
+        <p>No favorites yet. Browse fonts and add some!</p>
+      </div>
+    </div>
+    
+    <div id="export-tab" class="tab-content" style="display:none">
+      <div class="edit-section">
+        <label>Generated CSS</label>
+        <div class="css-output">
+          <textarea id="cssOutput" readonly></textarea>
+        </div>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-success btn-sm" id="copyCssBtn">📋 Copy CSS</button>
+        <button class="btn btn-outline btn-sm" id="downloadCssBtn">💾 Download</button>
+      </div>
+    </div>
+  </div>
+  
+  <div class="card">
+    <h3 style="margin-bottom:12px">Current Pairing</h3>
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <div>
+        <div style="font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:1px">Heading Font</div>
+        <div style="font-weight:600" id="currentHeadingFont">Playfair Display</div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--text2);text-transform:uppercase;letter-spacing:1px">Body Font</div>
+        <div style="font-weight:600" id="currentBodyFont">Source Sans 3</div>
+      </div>
+    </div>
+    <div class="related-tools">
+      <span>Related:</span>
+      <a href="type-scale.html">type-scale</a>
+      <a href="color-palette-gen.html">color-palette-gen</a>
+      <a href="gradient-forge.html">gradient-forge</a>
+      <a href="css-grid-gen.html">css-grid-gen</a>
+    </div>
+  </div>
+</div>
+
+<footer>Font Pairing Tool © 2026 — $4 lifetime · No subscription</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let loadedFonts = new Set();
+let currentPairing = null;
+let favorites = JSON.parse(localStorage.getItem('fontPairingFavorites') || '[]');
+
+const fontPairings = [
+  { heading: 'Playfair Display', body: 'Source Sans 3', tags: ['classic', 'serif'] },
+  { heading: 'Merriweather', body: 'Open Sans', tags: ['classic', 'serif'] },
+  { heading: 'Lora', body: 'Poppins', tags: ['classic', 'serif', 'modern'] },
+  { heading: 'Crimson Pro', body: 'Inter', tags: ['classic', 'serif', 'modern'] },
+  { heading: 'Cormorant Garamond', body: 'Proza Libre', tags: ['classic', 'serif'] },
+  { heading: 'Libre Baskerville', body: 'Nunito', tags: ['classic', 'serif'] },
+  { heading: 'EB Garamond', body: 'Montserrat', tags: ['classic', 'serif'] },
+  { heading: 'Spectral', body: 'Work Sans', tags: ['classic', 'serif', 'modern'] },
+  { heading: 'Fraunces', body: 'Karla', tags: ['classic', 'display', 'modern'] },
+  { heading: 'Bodoni Moda', body: 'DM Sans', tags: ['classic', 'display', 'modern'] },
+  { heading: 'DM Serif Display', body: 'Jost', tags: ['classic', 'display', 'modern'] },
+  { heading: 'Abril Fatface', body: 'Lato', tags: ['display', 'classic'] },
+  { heading: 'Alfa Slab One', body: 'Josefin Sans', tags: ['display', 'classic'] },
+  { heading: 'Bebas Neue', body: 'Raleway', tags: ['display', 'modern'] },
+  { heading: 'Archivo Black', body: 'Roboto', tags: ['display', 'modern'] },
+  { heading: 'Anton', body: 'Nunito Sans', tags: ['display', 'modern'] },
+  { heading: 'Righteous', body: 'Poppins', tags: ['display', 'modern'] },
+  { heading: 'Permanent Marker', body: 'Caveat', tags: ['display', 'script'] },
+  { heading: 'Oswald', body: 'Quattrocento', tags: ['display', 'classic'] },
+  { heading: 'Staatliches', body: 'Source Sans Pro', tags: ['display', 'modern'] },
+  { heading: 'Space Grotesk', body: 'Space Mono', tags: ['modern', 'sans', 'mono'] },
+  { heading: 'Outfit', body: 'IBM Plex Sans', tags: ['modern', 'sans'] },
+  { heading: 'Sora', body: 'Manrope', tags: ['modern', 'sans'] },
+  { heading: 'Plus Jakarta Sans', body: 'Plus Jakarta Sans', tags: ['modern', 'sans'] },
+  { heading: 'Albert Sans', body: 'IBM Plex Mono', tags: ['modern', 'sans', 'mono'] },
+  { heading: 'Nunito Sans', body: 'Source Serif Pro', tags: ['modern', 'sans', 'serif'] },
+  { heading: 'Lexend', body: 'Lexend', tags: ['modern', 'sans'] },
+  { heading: 'Manrope', body: 'JetBrains Mono', tags: ['modern', 'sans', 'mono'] },
+  { heading: 'Cabin', body: 'Cabin', tags: ['modern', 'sans'] },
+  { heading: 'Rubik', body: 'Fira Sans', tags: ['modern', 'sans'] },
+  { heading: 'Fira Code', body: 'Inter', tags: ['mono', 'modern'] },
+  { heading: 'JetBrains Mono', body: 'Inter', tags: ['mono', 'modern'] },
+  { heading: 'Source Code Pro', body: 'Open Sans', tags: ['mono', 'classic'] },
+  { heading: 'IBM Plex Mono', body: 'IBM Plex Sans', tags: ['mono', 'modern'] },
+  { heading: 'Inconsolata', body: 'Roboto Slab', tags: ['mono', 'serif'] },
+  { heading: 'Space Mono', body: 'Poppins', tags: ['mono', 'modern'] },
+  { heading: 'Roboto Mono', body: 'Roboto', tags: ['mono', 'modern'] },
+  { heading: 'Ubuntu Mono', body: 'Ubuntu', tags: ['mono', 'modern'] },
+  { heading: 'Pacifico', body: 'Quicksand', tags: ['script', 'modern'] },
+  { heading: 'Dancing Script', body: 'Nunito', tags: ['script', 'modern'] },
+  { heading: 'Great Vibes', body: 'Lato', tags: ['script', 'classic'] },
+  { heading: 'Sacramento', body: 'Open Sans', tags: ['script', 'modern'] },
+  { heading: 'Caveat', body: 'Source Sans Pro', tags: ['script', 'modern'] },
+  { heading: 'Satisfy', body: 'Josefin Sans', tags: ['script', 'modern'] },
+  { heading: 'Lobster', body: 'Lato', tags: ['script', 'classic'] },
+  { heading: 'Kaushan Script', body: 'Montserrat', tags: ['script', 'classic'] },
+  { heading: 'Spectral SC', body: 'Spectral', tags: ['serif', 'classic'] },
+  { heading: 'Raleway', body: 'Merriweather', tags: ['sans', 'serif', 'classic'] },
+  { heading: 'Montserrat', body: 'Merriweather', tags: ['sans', 'serif', 'classic'] },
+  { heading: 'Poppins', body: 'Lora', tags: ['sans', 'serif', 'classic'] },
+  { heading: 'Oswald', body: 'Merriweather', tags: ['sans', 'serif', 'classic'] },
+  { heading: 'Roboto Slab', body: 'Roboto', tags: ['serif', 'modern'] },
+  { heading: 'PT Serif', body: 'PT Sans', tags: ['serif', 'classic'] },
+  { heading: 'Noto Serif', body: 'Noto Sans', tags: ['serif', 'modern'] },
+  { heading: 'Zilla Slab', body: 'Zilla Slab Highlight', tags: ['serif', 'display'] },
+  { heading: 'Arvo', body: 'Lato', tags: ['serif', 'classic'] },
+  { heading: 'Vollkorn', body: 'Vollkorn', tags: ['serif', 'classic'] },
+  { heading: 'Bitter', body: 'Source Sans Pro', tags: ['serif', 'modern'] },
+  { heading: 'Cardo', body: 'Muli', tags: ['serif', 'classic'] },
+  { heading: 'Hedvig Letters Serif', body: 'Inter', tags: ['serif', 'modern'] },
+  { heading: 'Newsreader', body: 'Work Sans', tags: ['serif', 'modern'] },
+  { heading: 'Literata', body: 'Inter', tags: ['serif', 'modern'] },
+  { heading: 'Recursive', body: 'Fira Code', tags: ['modern', 'mono'] },
+  { heading: 'Anybody', body: 'Anybody', tags: ['display', 'modern'] }
+];
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function toast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--surface)';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+
+function loadGoogleFont(fontName, weights = '400;700') {
+  if (loadedFonts.has(fontName)) return Promise.resolve();
+  
+  return new Promise((resolve) => {
+    const link = document.createElement('link');
+    link.href = `https://fonts.googleapis.com/css2?family=${fontName.replace(/ /g, '+')}:wght@${weights}&display=swap`;
+    link.rel = 'stylesheet';
+    link.onload = () => {
+      loadedFonts.add(fontName);
+      resolve();
+    };
+    link.onerror = () => resolve();
+    document.head.appendChild(link);
+  });
+}
+
+function loadPairingFonts(pairing) {
+  return Promise.all([
+    loadGoogleFont(pairing.heading, '400;700;900'),
+    loadGoogleFont(pairing.body, '300;400;500;600')
+  ]);
+}
+
+function applyPairing(pairing) {
+  currentPairing = pairing;
+  document.documentElement.style.setProperty('--preview-heading', `'${pairing.heading}', ${getFontFallback(pairing.heading)}`);
+  document.documentElement.style.setProperty('--preview-body', `'${pairing.body}', ${getFontFallback(pairing.body)}`);
+  $('currentHeadingFont').textContent = pairing.heading;
+  $('currentBodyFont').textContent = pairing.body;
+  updateCssOutput();
+}
+
+function getFontFallback(fontName) {
+  const serif = ['Georgia, Times, serif', 'serif'];
+  const sans = ['-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif', 'sans-serif'];
+  const mono = ['Consolas, Monaco, monospace', 'monospace'];
+  
+  const serifFonts = ['Playfair Display', 'Merriweather', 'Lora', 'Cormorant Garamond', 'Libre Baskerville', 'EB Garamond', 'Spectral', 'Fraunces', 'Bodoni Moda', 'DM Serif Display', 'Abril Fatface', 'Oswald', 'PT Serif', 'Noto Serif', 'Zilla Slab', 'Arvo', 'Vollkorn', 'Bitter', 'Cardo', 'Hedvig Letters Serif', 'Newsreader', 'Literata', 'Roboto Slab', 'Quattrocento', 'Crimson Pro'];
+  const monoFonts = ['Fira Code', 'JetBrains Mono', 'Source Code Pro', 'IBM Plex Mono', 'Inconsolata', 'Space Mono', 'Roboto Mono', 'Ubuntu Mono', 'Cascadia Code'];
+  
+  if (monoFonts.some(f => fontName.toLowerCase().includes(f.toLowerCase()))) return mono[0];
+  if (serifFonts.some(f => fontName.toLowerCase().includes(f.toLowerCase()))) return serif[0];
+  return sans[0];
+}
+
+function updateCssOutput() {
+  if (!currentPairing) return;
+  const headingSize = $('headingInput').value.split('\n')[0] ? parseInt($('headingSize').value) : 36;
+  const bodySize = parseInt($('bodySize').value);
+  const headingWeight = $('headingWeight').value;
+  const bodyWeight = $('bodyWeight').value;
+  
+  const css = `/* Google Fonts Import */
+@import url('https://fonts.googleapis.com/css2?family=${currentPairing.heading.replace(/ /g, '+')}:wght@${headingWeight}&family=${currentPairing.body.replace(/ /g, '+')}:wght@${bodyWeight}&display=swap');
+
+/* Heading Style */
+h1, h2, h3, h4, h5, h6 {
+  font-family: '${currentPairing.heading}', ${getFontFallback(currentPairing.heading)};
+  font-weight: ${headingWeight};
+  line-height: 1.2;
+}
+
+/* Body Style */
+body, p {
+  font-family: '${currentPairing.body}', ${getFontFallback(currentPairing.body)};
+  font-weight: ${bodyWeight};
+  line-height: 1.7;
+  font-size: ${bodySize}px;
+}
+
+h1 { font-size: ${headingSize}px; }
+h2 { font-size: ${Math.round(headingSize * 0.8)}px; }
+h3 { font-size: ${Math.round(headingSize * 0.667)}px; }`;
+  
+  $('cssOutput').value = css;
+}
+
+function renderFontGrid(filter = 'all', search = '') {
+  const grid = $('fontGrid');
+  grid.innerHTML = '';
+  
+  let filtered = fontPairings;
+  if (filter !== 'all') {
+    filtered = filtered.filter(p => p.tags.includes(filter));
+  }
+  if (search) {
+    const s = search.toLowerCase();
+    filtered = filtered.filter(p => 
+      p.heading.toLowerCase().includes(s) || 
+      p.body.toLowerCase().includes(s)
+    );
+  }
+  
+  filtered.forEach((pairing, index) => {
+    const card = document.createElement('div');
+    card.className = 'font-card';
+    if (currentPairing && currentPairing.heading === pairing.heading && currentPairing.body === pairing.body) {
+      card.classList.add('active');
+    }
+    
+    const isFav = favorites.some(f => f.heading === pairing.heading && f.body === pairing.body);
+    
+    card.innerHTML = `
+      <div class="font-card-header">
+        <span class="font-card-name">${esc(pairing.heading)} + ${esc(pairing.body)}</span>
+        <button class="font-card-fav ${isFav ? 'active' : ''}" data-heading="${esc(pairing.heading)}" data-body="${esc(pairing.body)}">${isFav ? '♥' : '☆'}</button>
+      </div>
+      <div class="font-card-preview" style="font-family:'${esc(pairing.heading)}', serif">Aa Bb Cc</div>
+      <div class="font-card-type">${pairing.tags.slice(0, 2).join(' · ')}</div>
+    `;
+    
+    card.addEventListener('click', (e) => {
+      if (e.target.classList.contains('font-card-fav')) {
+        e.stopPropagation();
+        toggleFavorite(pairing.heading, pairing.body, e.target);
+        return;
+      }
+      loadPairingFonts(pairing).then(() => {
+        applyPairing(pairing);
+        document.querySelector('[data-tab="preview"]').click();
+        toast('Font pairing applied!');
+      });
+    });
+    
+    grid.appendChild(card);
+  });
+  
+  if (filtered.length === 0) {
+    grid.innerHTML = '<div class="empty-state"><div class="empty-state-icon">🔍</div><p>No pairings found matching your criteria.</p></div>';
+  }
+}
+
+function toggleFavorite(heading, body, btn) {
+  const index = favorites.findIndex(f => f.heading === heading && f.body === body);
+  if (index > -1) {
+    favorites.splice(index, 1);
+    btn.classList.remove('active');
+    btn.textContent = '☆';
+    toast('Removed from favorites');
+  } else {
+    favorites.push({ heading, body });
+    btn.classList.add('active');
+    btn.textContent = '♥';
+    toast('Added to favorites!');
+  }
+  localStorage.setItem('fontPairingFavorites', JSON.stringify(favorites));
+  renderFavorites();
+}
+
+function renderFavorites() {
+  const list = $('favoritesList');
+  const empty = $('emptyFavorites');
+  
+  if (favorites.length === 0) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    return;
+  }
+  
+  empty.style.display = 'none';
+  list.innerHTML = '';
+  
+  favorites.forEach((fav, index) => {
+    const item = document.createElement('div');
+    item.className = 'fav-item';
+    item.innerHTML = `
+      <div class="fav-item-info">
+        <span class="fav-item-name">${esc(fav.heading)} + ${esc(fav.body)}</span>
+        <span class="fav-item-fonts">${esc(fav.heading)} / ${esc(fav.body)}</span>
+      </div>
+      <div class="fav-item-actions">
+        <button class="btn btn-primary btn-sm" data-apply="${index}">Apply</button>
+        <button class="btn btn-outline btn-sm" data-remove="${index}">✕</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+  
+  list.querySelectorAll('[data-apply]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const fav = favorites[parseInt(btn.dataset.apply)];
+      const pairing = fontPairings.find(p => p.heading === fav.heading && p.body === fav.body);
+      if (pairing) {
+        loadPairingFonts(pairing).then(() => {
+          applyPairing(pairing);
+          document.querySelector('[data-tab="preview"]').click();
+          toast('Font pairing applied!');
+        });
+      }
+    });
+  });
+  
+  list.querySelectorAll('[data-remove]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const index = parseInt(btn.dataset.remove);
+      favorites.splice(index, 1);
+      localStorage.setItem('fontPairingFavorites', JSON.stringify(favorites));
+      renderFavorites();
+      toast('Removed from favorites');
+    });
+  });
+}
+
+function initEventListeners() {
+  // Tabs
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+      document.querySelectorAll('.tab-content').forEach(c => c.style.display = 'none');
+      $(`${tab.dataset.tab}-tab`).style.display = 'block';
+      if (tab.dataset.tab === 'browse') renderFontGrid();
+      if (tab.dataset.tab === 'favorites') renderFavorites();
+    });
+  });
+  
+  // Mockup toggle
+  document.querySelectorAll('.mockup-toggle button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.mockup-toggle button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const previewBox = $('previewBox');
+      if (btn.dataset.mode === 'light') {
+        previewBox.classList.add('light');
+      } else {
+        previewBox.classList.remove('light');
+      }
+    });
+  });
+  
+  // Text inputs
+  $('headingInput').addEventListener('input', (e) => {
+    $('headingPreview').textContent = e.target.value || 'Enter heading text...';
+    updateCssOutput();
+  });
+  
+  $('bodyInput').addEventListener('input', (e) => {
+    $('bodyPreview').textContent = e.target.value || 'Enter body text...';
+  });
+  
+  // Sliders
+  $('headingSize').addEventListener('input', (e) => {
+    const val = e.target.value;
+    $('headingSizeValue').textContent = `${val}px`;
+    $('headingPreview').style.fontSize = `${val}px`;
+    updateCssOutput();
+  });
+  
+  $('headingWeight').addEventListener('input', (e) => {
+    $('headingWeightValue').textContent = e.target.value;
+    $('headingPreview').style.fontWeight = e.target.value;
+    updateCssOutput();
+  });
+  
+  $('bodySize').addEventListener('input', (e) => {
+    const val = e.target.value;
+    $('bodySizeValue').textContent = `${val}px`;
+    document.documentElement.style.setProperty('--preview-body-size', `${val}px`);
+    updateCssOutput();
+  });
+  
+  $('bodyWeight').addEventListener('input', (e) => {
+    $('bodyWeightValue').textContent = e.target.value;
+    $('bodyPreview').style.fontWeight = e.target.value;
+    updateCssOutput();
+  });
+  
+  // Tag filters
+  document.querySelectorAll('.tag-filter').forEach(filter => {
+    filter.addEventListener('click', () => {
+      document.querySelectorAll('.tag-filter').forEach(f => f.classList.remove('active'));
+      filter.classList.add('active');
+      renderFontGrid(filter.dataset.tag, $('searchInput').value);
+    });
+  });
+  
+  // Search
+  let searchTimeout;
+  $('searchInput').addEventListener('input', (e) => {
+    clearTimeout(searchTimeout);
+    searchTimeout = setTimeout(() => {
+      const activeTag = document.querySelector('.tag-filter.active').dataset.tag;
+      renderFontGrid(activeTag, e.target.value);
+    }, 300);
+  });
+  
+  // Reset button
+  $('resetBtn').addEventListener('click', () => {
+    $('headingInput').value = 'The quick brown fox jumps over the lazy dog';
+    $('bodyInput').value = 'Typography is the art and technique of arranging type to make written language legible, readable, and appealing when displayed. The arrangement of type involves selecting typefaces, point sizes, line lengths, line-spacing, and letter-spacing.';
+    $('headingSize').value = 36;
+    $('headingSizeValue').textContent = '36px';
+    $('headingWeight').value = 700;
+    $('headingWeightValue').textContent = '700';
+    $('bodySize').value = 16;
+    $('bodySizeValue').textContent = '16px';
+    $('bodyWeight').value = 400;
+    $('bodyWeightValue').textContent = '400';
+    
+    $('headingPreview').textContent = $('headingInput').value;
+    $('headingPreview').style.fontSize = '36px';
+    $('headingPreview').style.fontWeight = '700';
+    $('bodyPreview').textContent = $('bodyInput').value;
+    $('bodyPreview').style.fontWeight = '400';
+    document.documentElement.style.setProperty('--preview-body-size', '16px');
+    
+    toast('Reset to defaults');
+    updateCssOutput();
+  });
+  
+  // Add to favorites
+  $('addFavoriteBtn').addEventListener('click', () => {
+    if (!currentPairing) {
+      toast('Please select a font pairing first', 'error');
+      return;
+    }
+    const isFav = favorites.some(f => f.heading === currentPairing.heading && f.body === currentPairing.body);
+    if (isFav) {
+      toast('Already in favorites!');
+      return;
+    }
+    toggleFavorite(currentPairing.heading, currentPairing.body, null);
+  });
+  
+  // Copy CSS
+  $('copyCssBtn').addEventListener('click', () => {
+    navigator.clipboard.writeText($('cssOutput').value).then(() => {
+      toast('CSS copied to clipboard!');
+    }).catch(() => {
+      toast('Failed to copy', 'error');
+    });
+  });
+  
+  // Download CSS
+  $('downloadCssBtn').addEventListener('click', () => {
+    const blob = new Blob([$('cssOutput').value], { type: 'text/css' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'font-pairing.css';
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('CSS file downloaded!');
+  });
+}
+
+async function init() {
+  const defaultPairing = fontPairings[0];
+  await loadPairingFonts(defaultPairing);
+  applyPairing(defaultPairing);
+  initEventListeners();
+  
+  // Preload all fonts for grid preview
+  fontPairings.forEach(p => {
+    loadGoogleFont(p.heading);
+    loadGoogleFont(p.body);
+  });
+  
+  renderFontGrid();
+  renderFavorites();
+}
+
+init();
+</script>
+</body>
+</html>

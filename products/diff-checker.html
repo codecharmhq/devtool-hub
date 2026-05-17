@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diff Checker — Text Comparison Tool</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --card: #1a2236;
+    --border: #1e3a5f;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --green-bg: rgba(34,197,94,0.15);
+    --green-border: #22c55e;
+    --green-text: #4ade80;
+    --red-bg: rgba(239,68,68,0.15);
+    --red-border: #ef4444;
+    --red-text: #f87171;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --font: 'Consolas', 'Cascadia Code', 'JetBrains Mono', 'SF Mono', 'Fira Code', monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 1300px;
+  }
+
+  /* ── Header ── */
+  header {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  header h1 span { color: var(--accent); }
+  header p {
+    color: var(--text2);
+    margin-top: 6px;
+    font-size: 14px;
+  }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: center;
+  }
+  .toolbar .spacer { flex: 1; min-width: 8px; }
+
+  .btn {
+    background: var(--card);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 8px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    border-color: var(--accent);
+    background: #1e2d4a;
+  }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn-primary:hover {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  .btn-danger:hover {
+    border-color: var(--red-border);
+    color: var(--red-text);
+  }
+  .btn-icon { padding: 8px 12px; }
+
+  /* ── Textareas ── */
+  .editor-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .editor-col {
+    display: flex;
+    flex-direction: column;
+  }
+  .editor-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+  .editor-label .badge {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 99px;
+    background: var(--card);
+    border: 1px solid var(--border);
+  }
+  .editor-label .badge.original-badge { border-left-color: var(--accent); border-left-width: 3px; }
+  .editor-label .badge.modified-badge { border-left-color: var(--green-border); border-left-width: 3px; }
+
+  textarea {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.6;
+    resize: vertical;
+    min-height: 200px;
+    outline: none;
+    transition: border-color 0.15s;
+    width: 100%;
+  }
+  textarea:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(59,130,246,0.2);
+  }
+  textarea::placeholder { color: #4a5a7a; }
+
+  /* ── Stats bar ── */
+  .stats-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    background: var(--surface);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    font-size: 13px;
+  }
+  .stat-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .stat-item .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .stat-item .dot.dot-green { background: var(--green-border); }
+  .stat-item .dot.dot-red { background: var(--red-border); }
+  .stat-item .dot.dot-gray { background: var(--text2); }
+  .stat-item .dot.dot-blue { background: var(--accent); }
+  .stat-value {
+    font-weight: 700;
+    font-family: var(--font);
+    font-size: 15px;
+  }
+  .stat-label { color: var(--text2); }
+  .stats-divider {
+    width: 1px;
+    background: var(--border);
+    align-self: stretch;
+  }
+
+  /* ── Diff Output ── */
+  .diff-output {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    min-height: 100px;
+  }
+  .diff-output-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+  .diff-output-header .count { font-family: var(--font); color: var(--text); }
+
+  .diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .diff-table tr { border-bottom: 1px solid rgba(30,58,95,0.4); }
+  .diff-table tr:last-child { border-bottom: none; }
+  .diff-table td {
+    padding: 3px 12px;
+    vertical-align: top;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .diff-table td.lineno {
+    width: 56px;
+    min-width: 56px;
+    text-align: right;
+    color: var(--text2);
+    font-size: 12px;
+    padding-right: 12px;
+    user-select: none;
+    opacity: 0.6;
+  }
+  .diff-table td.content {
+    padding-left: 0;
+    width: 100%;
+  }
+
+  .diff-table tr.row-added {
+    background: var(--green-bg);
+    border-left: 3px solid var(--green-border);
+  }
+  .diff-table tr.row-added td.content { color: var(--green-text); }
+  .diff-table tr.row-added .prefix { color: var(--green-text); font-weight: 700; margin-right: 4px; }
+
+  .diff-table tr.row-removed {
+    background: var(--red-bg);
+    border-left: 3px solid var(--red-border);
+  }
+  .diff-table tr.row-removed td.content {
+    color: var(--red-text);
+    text-decoration: line-through;
+  }
+  .diff-table tr.row-removed .prefix { color: var(--red-text); font-weight: 700; margin-right: 4px; }
+
+  .diff-table tr.row-unchanged td.content { color: var(--text); }
+  .diff-table tr.row-unchanged .prefix { color: var(--text2); margin-right: 4px; }
+
+  .diff-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 16px;
+    color: var(--text2);
+    font-size: 14px;
+    text-align: center;
+  }
+  .diff-empty svg { margin-bottom: 8px; opacity: 0.4; }
+
+  /* ── Toast ── */
+  .toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .toast {
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 12px 20px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+    animation: slideIn 0.25s ease-out;
+    max-width: 360px;
+  }
+  .toast.toast-success { border-left: 3px solid var(--green-border); }
+  .toast.toast-info { border-left: 3px solid var(--accent); }
+  .toast.toast-warn { border-left: 3px solid #f59e0b; }
+  @keyframes slideIn {
+    from { transform: translateY(20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+
+  /* ── Footer ── */
+  footer {
+    margin-top: 40px;
+    padding: 20px 0;
+    text-align: center;
+    color: var(--text2);
+    font-size: 13px;
+    border-top: 1px solid var(--border);
+    width: 100%;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  /* ── Responsive ── */
+  @media (max-width: 720px) {
+    body { padding: 12px 10px; }
+    header h1 { font-size: 22px; }
+    .editor-row { grid-template-columns: 1fr; }
+    .toolbar .btn { font-size: 12px; padding: 6px 12px; }
+    .stats-bar { gap: 8px; font-size: 12px; padding: 10px 12px; }
+    .stats-divider { display: none; }
+    .diff-table { font-size: 12px; }
+    .diff-table td.lineno { width: 40px; min-width: 40px; font-size: 11px; padding-right: 6px; }
+    .diff-table td { padding: 2px 8px; }
+    .toast-container { left: 12px; right: 12px; bottom: 12px; }
+    .toast { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <h1><span>&#x2260;</span> Diff Checker</h1>
+    <p>Paste two texts side by side and see every difference instantly</p>
+  </header>
+
+  <!-- Toolbar -->
+  <div class="toolbar">
+    <button class="btn btn-primary" id="btnDiff" title="Compare texts (Ctrl+Enter)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 5l4-4 4 4M10 11l-4 4-4-4M14 2v12"/></svg>
+      Find Differences
+    </button>
+    <button class="btn" id="btnSwap" title="Swap left and right text">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 1l-4 4 4 4M1 5h10M9 15l4-4-4-4M15 11H5"/></svg>
+      Swap
+    </button>
+    <button class="btn btn-danger" id="btnClear" title="Clear both textareas">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h12M5 4V2.5A1.5 1.5 0 016.5 1h3A1.5 1.5 0 0111 2.5V4M12 4v9a2 2 0 01-2 2H6a2 2 0 01-2-2V4"/></svg>
+      Clear
+    </button>
+    <span class="spacer"></span>
+    <button class="btn" id="btnExample">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1v14M1 8h14"/></svg>
+      Load Example
+    </button>
+  </div>
+
+  <!-- Editor -->
+  <div class="editor-row">
+    <div class="editor-col">
+      <div class="editor-label">
+        <span class="badge original-badge">&#x1F7E5; Original</span>
+        <span id="leftCount" style="font-size:12px;color:var(--text2);">0 lines</span>
+      </div>
+      <textarea id="leftText" placeholder="Paste original text here..." spellcheck="false"></textarea>
+    </div>
+    <div class="editor-col">
+      <div class="editor-label">
+        <span class="badge modified-badge">&#x1F7E9; Modified</span>
+        <span id="rightCount" style="font-size:12px;color:var(--text2);">0 lines</span>
+      </div>
+      <textarea id="rightText" placeholder="Paste modified text here..." spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-bar" id="statsBar" style="display:none;">
+    <div class="stat-item"><span class="dot dot-green"></span><span class="stat-value" id="statAdded">0</span><span class="stat-label">added</span></div>
+    <div class="stat-item"><span class="dot dot-red"></span><span class="stat-value" id="statRemoved">0</span><span class="stat-label">removed</span></div>
+    <div class="stat-item"><span class="dot dot-gray"></span><span class="stat-value" id="statUnchanged">0</span><span class="stat-label">unchanged</span></div>
+    <div class="stats-divider"></div>
+    <div class="stat-item"><span class="dot dot-blue"></span><span class="stat-value" id="statTotal">0</span><span class="stat-label">total changes</span></div>
+  </div>
+
+  <!-- Diff Output -->
+  <div class="diff-output" id="diffOutput">
+    <div class="diff-output-header">
+      <span>Differences</span>
+      <span class="count" id="diffCount">--</span>
+    </div>
+    <div id="diffBody">
+      <div class="diff-empty">
+        <div>
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M12 3L3 7l9 4 9-4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
+          <p style="margin-top:4px;">Click <strong>"Find Differences"</strong> to compare texts</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="json-formatter.html" class="related-card">
+      <span class="related-icon">📋</span>
+      <span class="related-name">JSON Formatter</span>
+      <span class="related-desc">Format and validate JSON</span>
+    </a>
+    <a href="sql-formatter.html" class="related-card">
+      <span class="related-icon">🗄️</span>
+      <span class="related-name">SQL Formatter</span>
+      <span class="related-desc">Format and beautify SQL</span>
+    </a>
+    <a href="markdown-previewer.html" class="related-card">
+      <span class="related-icon">📄</span>
+      <span class="related-name">Markdown Previewer</span>
+      <span class="related-desc">Preview Markdown in real-time</span>
+    </a>
+    <a href="html-entity-encoder.html" class="related-card">
+      <span class="related-icon">🔣</span>
+      <span class="related-name">HTML Entity Encoder</span>
+      <span class="related-desc">Encode/decode HTML entities</span>
+    </a>
+  </div>
+</section>
+
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card, #1a2236); border: 1px solid var(--border, #1e3a5f); border-radius: 12px; padding: 16px; text-decoration: none; color: var(--text, #e2e8f0); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent, #8b5cf6); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2, #94a3b8); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+
+  <footer>
+    Diff Checker &copy; 2026 — $4 lifetime · No subscription
+  </footer>
+</div>
+
+<!-- Toast -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const LEFT = document.getElementById('leftText');
+  const RIGHT = document.getElementById('rightText');
+  const btnDiff  = document.getElementById('btnDiff');
+  const btnSwap  = document.getElementById('btnSwap');
+  const btnClear = document.getElementById('btnClear');
+  const btnExample = document.getElementById('btnExample');
+  const diffBody = document.getElementById('diffBody');
+  const diffCount = document.getElementById('diffCount');
+  const statsBar = document.getElementById('statsBar');
+  const statAdded = document.getElementById('statAdded');
+  const statRemoved = document.getElementById('statRemoved');
+  const statUnchanged = document.getElementById('statUnchanged');
+  const statTotal = document.getElementById('statTotal');
+  const leftCount = document.getElementById('leftCount');
+  const rightCount = document.getElementById('rightCount');
+  const toastContainer = document.getElementById('toastContainer');
+
+  /* ── LCS-based Diff Algorithm ── */
+  function lcsTable(a, b) {
+    const m = a.length, n = b.length;
+    const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+    for (let i = 1; i <= m; i++) {
+      for (let j = 1; j <= n; j++) {
+        dp[i][j] = a[i - 1] === b[j - 1]
+          ? dp[i - 1][j - 1] + 1
+          : Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+    return dp;
+  }
+
+  function computeDiff(leftLines, rightLines) {
+    const dp = lcsTable(leftLines, rightLines);
+    const result = [];
+    let i = leftLines.length, j = rightLines.length;
+
+    const stack = [];
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0 && leftLines[i - 1] === rightLines[j - 1]) {
+        stack.push({ type: 'unchanged', line: leftLines[i - 1], leftNum: i, rightNum: j });
+        i--; j--;
+      } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+        stack.push({ type: 'added', line: rightLines[j - 1], leftNum: null, rightNum: j });
+        j--;
+      } else {
+        stack.push({ type: 'removed', line: leftLines[i - 1], leftNum: i, rightNum: null });
+        i--;
+      }
+    }
+
+    while (stack.length) result.push(stack.pop());
+    return result;
+  }
+
+  /* ── Render ── */
+  function renderDiff() {
+    const leftText  = LEFT.value;
+    const rightText = RIGHT.value;
+
+    if (!leftText && !rightText) {
+      statsBar.style.display = 'none';
+      diffBody.innerHTML = `
+        <div class="diff-empty">
+          <div>
+            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M12 3L3 7l9 4 9-4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
+            <p style="margin-top:4px;">Click <strong>"Find Differences"</strong> to compare texts</p>
+          </div>
+        </div>`;
+      diffCount.textContent = '--';
+      return;
+    }
+
+    const leftLines  = leftText.split('\n');
+    const rightLines = rightText.split('\n');
+    // Preserve trailing empty line if present
+    if (leftText.endsWith('\n')) leftLines.push('');
+    if (rightText.endsWith('\n')) rightLines.push('');
+
+    const diff = computeDiff(leftLines, rightLines);
+
+    let added = 0, removed = 0, unchanged = 0;
+    let html = '<table class="diff-table">';
+
+    for (const d of diff) {
+      if (d.type === 'added') {
+        added++;
+        html += `<tr class="row-added">
+          <td class="lineno"></td>
+          <td class="lineno">${d.rightNum}</td>
+          <td class="content"><span class="prefix">+</span>${escapeHtml(d.line)}</td>
+        </tr>`;
+      } else if (d.type === 'removed') {
+        removed++;
+        html += `<tr class="row-removed">
+          <td class="lineno">${d.leftNum}</td>
+          <td class="lineno"></td>
+          <td class="content"><span class="prefix">-</span>${escapeHtml(d.line)}</td>
+        </tr>`;
+      } else {
+        unchanged++;
+        html += `<tr class="row-unchanged">
+          <td class="lineno">${d.leftNum}</td>
+          <td class="lineno">${d.rightNum}</td>
+          <td class="content"><span class="prefix"> </span>${escapeHtml(d.line)}</td>
+        </tr>`;
+      }
+    }
+    html += '</table>';
+
+    if (diff.length === 0) {
+      diffBody.innerHTML = `<div class="diff-empty"><div><p>No differences found &mdash; texts are identical.</p></div></div>`;
+    } else {
+      diffBody.innerHTML = html;
+    }
+
+    const total = added + removed;
+    diffCount.textContent = total + ' change' + (total !== 1 ? 's' : '');
+    statAdded.textContent   = added;
+    statRemoved.textContent = removed;
+    statUnchanged.textContent = unchanged;
+    statTotal.textContent   = total;
+    statsBar.style.display = 'flex';
+  }
+
+  function escapeHtml(s) {
+    const div = document.createElement('div');
+    div.textContent = s;
+    return div.innerHTML;
+  }
+
+  /* ── Line counts ── */
+  function updateCounts() {
+    const lc = LEFT.value === '' ? 0 : LEFT.value.split('\n').length;
+    const rc = RIGHT.value === '' ? 0 : RIGHT.value.split('\n').length;
+    leftCount.textContent  = lc + ' line' + (lc !== 1 ? 's' : '');
+    rightCount.textContent = rc + ' line' + (rc !== 1 ? 's' : '');
+  }
+
+  LEFT.addEventListener('input', updateCounts);
+  RIGHT.addEventListener('input', updateCounts);
+
+  /* ── Toast ── */
+  function toast(msg, type) {
+    type = type || 'info';
+    const el = document.createElement('div');
+    el.className = 'toast toast-' + type;
+    el.textContent = msg;
+    toastContainer.appendChild(el);
+    setTimeout(() => {
+      if (el.parentNode) el.style.opacity = '0';
+      el.style.transition = 'opacity 0.3s';
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 350);
+    }, 2500);
+  }
+
+  /* ── Actions ── */
+  function doDiff() {
+    if (!LEFT.value.trim() && !RIGHT.value.trim()) {
+      toast('Please paste text into at least one textarea.', 'warn');
+      return;
+    }
+    renderDiff();
+    toast('Diff complete.', 'success');
+  }
+
+  function doSwap() {
+    const t = LEFT.value;
+    LEFT.value = RIGHT.value;
+    RIGHT.value = t;
+    updateCounts();
+    renderDiff();
+    toast('Swapped left and right.', 'info');
+  }
+
+  function doClear() {
+    LEFT.value = '';
+    RIGHT.value = '';
+    updateCounts();
+    statsBar.style.display = 'none';
+    diffBody.innerHTML = `
+      <div class="diff-empty">
+        <div>
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round"><path d="M12 3L3 7l9 4 9-4-9-4z"/><path d="M3 12l9 4 9-4"/><path d="M3 17l9 4 9-4"/></svg>
+          <p style="margin-top:4px;">Click <strong>"Find Differences"</strong> to compare texts</p>
+        </div>
+      </div>`;
+    diffCount.textContent = '--';
+    toast('Cleared both texts.', 'info');
+  }
+
+  function doExample() {
+    LEFT.value = `function greet(name) {
+  return "Hello, " + name + "!";
+}
+
+function calculateSum(a, b) {
+  return a + b;
+}
+
+// Main program
+const user = "Alice";
+console.log(greet(user));
+
+const result = calculateSum(5, 10);
+console.log("Result:", result);`;
+
+    RIGHT.value = `function greet(name) {
+  return "Hi, " + name + "!";
+}
+
+function calculateSum(a, b) {
+  return a + b;
+}
+
+function calculateProduct(a, b) {
+  return a * b;
+}
+
+// Main program
+const user = "Bob";
+console.log(greet(user));
+
+const result = calculateSum(5, 10);
+const product = calculateProduct(3, 7);
+console.log("Result:", result);
+console.log("Product:", product);`;
+
+    updateCounts();
+    renderDiff();
+    toast('Loaded example texts. Click "Find Differences" or they are compared automatically.', 'success');
+  }
+
+  /* ── Event binding ── */
+  btnDiff.addEventListener('click', doDiff);
+  btnSwap.addEventListener('click', doSwap);
+  btnClear.addEventListener('click', doClear);
+  btnExample.addEventListener('click', doExample);
+
+  /* Ctrl+Enter shortcut */
+  document.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      doDiff();
+    }
+  });
+
+  /* Auto-compare when Ctrl+Enter is pressed in textareas */
+  LEFT.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      doDiff();
+    }
+  });
+  RIGHT.addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      doDiff();
+    }
+  });
+
+  /* Initial state */
+  updateCounts();
+
+})();
+</script>
+
+</body>
+</html>

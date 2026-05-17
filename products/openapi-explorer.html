@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free OpenAPI Explorer — load OpenAPI/Swagger specs, browse endpoints, and generate API requests with curl commands.">
+<title>OpenAPI Explorer — Swagger Spec Viewer & Request Builder</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236; --border: #1e3a5f;
+  --text: #e2e8f0; --text2: #94a3b8; --accent: #8b5cf6;
+  --accent-dim: rgba(139, 92, 246, 0.12); --accent-light: #a78bfa;
+  --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px; --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  --method-get: #22c55e; --method-post: #3b82f6; --method-put: #f59e0b; --method-delete: #ef4444; --method-patch: #a78bfa;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:1000px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:32px 20px 20px}
+header h1{font-size:26px;font-weight:700;color:var(--accent);margin-bottom:6px}
+header p{color:var(--text2);font-size:15px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.field-row{margin-bottom:10px}
+.field-row label{display:block;font-size:11px;color:var(--text2);margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px}
+.field-row textarea{width:100%;height:160px;padding:12px;background:var(--bg);border:2px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:var(--mono);outline:none;resize:vertical;line-height:1.5}
+.field-row textarea:focus,.field-row input:focus{border-color:var(--accent)}
+.field-row input{width:100%;padding:8px 12px;background:var(--bg);border:2px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--mono);outline:none}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.method-badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;font-family:var(--mono);text-transform:uppercase;min-width:48px;text-align:center}
+.method-get-badge{background:rgba(34,197,94,.15);color:var(--method-get)}
+.method-post-badge{background:rgba(59,130,246,.15);color:var(--method-post)}
+.method-put-badge{background:rgba(245,158,11,.15);color:var(--method-put)}
+.method-delete-badge{background:rgba(239,68,68,.15);color:var(--method-delete)}
+.method-patch-badge{background:rgba(167,139,250,.15);color:var(--method-patch)}
+.endpoint-item{border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;overflow:hidden}
+.endpoint-summary{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);cursor:pointer;transition:all .15s;flex-wrap:wrap}
+.endpoint-summary:hover{background:var(--surface)}
+.endpoint-summary .path{font-family:var(--mono);font-size:13px;flex:1;min-width:150px}
+.endpoint-summary .desc{font-size:12px;color:var(--text2)}
+.endpoint-detail{display:none;padding:16px;border-top:1px solid var(--border);background:var(--surface)}
+.endpoint-detail.open{display:block}
+.tag-group{margin-bottom:20px}
+.tag-header{font-size:14px;font-weight:600;color:var(--accent);margin-bottom:10px;padding-bottom:6px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:8px}
+.tag-header span.count{font-size:11px;color:var(--text2);font-weight:400}
+.param-table{width:100%;border-collapse:collapse;font-size:12px;margin:8px 0}
+.param-table th{text-align:left;padding:6px 8px;color:var(--text2);font-weight:600;font-size:11px;text-transform:uppercase;border-bottom:1px solid var(--border)}
+.param-table td{padding:6px 8px;border-bottom:1px solid rgba(255,255,255,0.04);font-family:var(--mono)}
+.param-table .required{color:var(--red);font-size:10px}
+.curl-box{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px;font-family:var(--mono);font-size:12px;white-space:pre-wrap;word-break:break-all;margin-top:8px;color:var(--green);position:relative}
+.curl-box .copy-btn{position:absolute;top:6px;right:8px;padding:3px 10px;font-size:11px;border-radius:4px;background:var(--surface);border:1px solid var(--border);color:var(--text2);cursor:pointer}
+.info-banner{background:var(--accent-dim);border:1px solid var(--accent);border-radius:var(--radius-sm);padding:16px;margin-bottom:16px}
+.info-banner h3{color:var(--accent);margin-bottom:4px}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:24px;color:var(--text2);font-size:13px;border-top:1px solid var(--border);margin-top:32px}
+@media(max-width:600px){.endpoint-summary{flex-direction:column;align-items:start}}
+</style>
+</head>
+<body>
+<header>
+  <h1>OpenAPI Explorer</h1>
+  <p>Load OpenAPI 3.0 / Swagger 2.0 specs — browse endpoints, view schemas, generate curl commands</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="field-row">
+      <label>Paste OpenAPI / Swagger Spec (JSON or YAML)</label>
+      <textarea id="specInput" placeholder='{"openapi":"3.0.0","info":{"title":"Pet Store API","version":"1.0.0"},"paths":{...}}'></textarea>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button class="btn btn-primary" id="loadBtn">Load Spec</button>
+      <button class="btn btn-outline btn-sm" id="sampleBtn">Load Sample Spec</button>
+      <button class="btn btn-outline btn-sm" id="fileLoadBtn">Load from File</button>
+      <input type="file" id="fileInput" accept=".json,.yaml,.yml" hidden>
+    </div>
+  </div>
+
+  <div id="infoBanner" style="display:none"></div>
+  <div id="searchCard" class="card" style="display:none">
+    <input type="text" id="searchInput" placeholder="Search endpoints... (e.g. /users, GET, pet)">
+  </div>
+  <div id="resultArea"></div>
+</div>
+<footer>OpenAPI Explorer &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+function toast(msg, type = 'success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--surface)';
+  t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2000);
+}
+
+let specData = null;
+
+function parseYAML(yaml) {
+  // Simple YAML parser for OpenAPI specs (handles nested objects and arrays)
+  const lines = yaml.split('\n');
+  const result = {};
+  const stack = [{ obj: result, indent: -1 }];
+
+  lines.forEach(line => {
+    if (!line.trim() || line.trim().startsWith('#')) return;
+    const indent = line.search(/\S/);
+    const trimmed = line.trim();
+
+    // Pop stack
+    while (stack.length > 1 && indent <= stack[stack.length - 1].indent) {
+      stack.pop();
+    }
+
+    const current = stack[stack.length - 1].obj;
+
+    if (trimmed.startsWith('- ')) {
+      // Array item
+      const val = parseValue(trimmed.substring(2).trim());
+      if (Array.isArray(current)) {
+        current.push(typeof val === 'object' && Object.keys(val).length === 0 ? trimmed.substring(2).trim() : val);
+        if (typeof val === 'object') {
+          stack.push({ obj: val, indent });
+        }
+      }
+    } else {
+      const colonIdx = trimmed.indexOf(':');
+      if (colonIdx > 0) {
+        const key = trimmed.substring(0, colonIdx).trim();
+        const val = trimmed.substring(colonIdx + 1).trim();
+        if (val === '' || val === '{}' || val === '[]') {
+          current[key] = val === '[]' ? [] : {};
+          stack.push({ obj: current[key], indent });
+        } else if (val.startsWith('[') && val.endsWith(']')) {
+          current[key] = val.substring(1, val.length - 1).split(',').map(s => parseValue(s.trim()));
+        } else {
+          current[key] = parseValue(val);
+        }
+      }
+    }
+  });
+
+  return result;
+}
+
+function parseValue(v) {
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (v === 'null' || v === '~') return null;
+  if (/^-?\d+\.?\d*$/.test(v)) return parseFloat(v);
+  return v.replace(/^["']|["']$/g, '');
+}
+
+function loadSpec(text) {
+  try {
+    let spec;
+    if (text.trim().startsWith('{')) {
+      spec = JSON.parse(text);
+    } else {
+      spec = parseYAML(text);
+    }
+    // Normalize Swagger 2.0
+    if (spec.swagger === '2.0' || spec.swagger === '2') {
+      spec = convertSwagger20(spec);
+    }
+    if (!spec.openapi && !spec.paths) {
+      toast('Invalid OpenAPI spec: missing openapi/version or paths', 'error');
+      return;
+    }
+    specData = spec;
+    renderAll();
+    toast('Spec loaded: ' + (spec.info?.title || 'Untitled') + ' — ' + countEndpoints(spec) + ' endpoints');
+  } catch(e) {
+    toast('Failed to parse spec: ' + e.message, 'error');
+  }
+}
+
+function convertSwagger20(swagger) {
+  const paths = {};
+  Object.entries(swagger.paths || {}).forEach(([path, methods]) => {
+    paths[path] = {};
+    Object.entries(methods).forEach(([method, op]) => {
+      if (method === 'parameters') return;
+      paths[path][method] = {
+        ...op,
+        parameters: [...(op.parameters || []), ...(swagger.paths[path]?.parameters || [])]
+      };
+    });
+  });
+  return { openapi: '3.0.0', info: swagger.info, paths, components: swagger.definitions ? { schemas: swagger.definitions } : {} };
+}
+
+function countEndpoints(spec) {
+  let count = 0;
+  Object.values(spec.paths || {}).forEach(methods => {
+    count += Object.keys(methods).filter(m => ['get','post','put','delete','patch','options','head'].includes(m)).length;
+  });
+  return count;
+}
+
+function renderAll() {
+  if (!specData) return;
+  renderInfo();
+  renderEndpoints();
+  $('searchCard').style.display = 'block';
+}
+
+function renderInfo() {
+  const info = specData.info || {};
+  const servers = specData.servers || [];
+  const banner = $('infoBanner');
+  banner.innerHTML = `
+    <h3>${info.title || 'Untitled API'} <span style="font-size:12px;color:var(--text2);font-weight:400">v${info.version || '?'}</span></h3>
+    ${info.description ? `<p style="font-size:13px;color:var(--text2);margin-top:4px">${info.description}</p>` : ''}
+    ${servers.length ? `<p style="font-size:12px;color:var(--accent-light);margin-top:6px;font-family:var(--mono)">Servers: ${servers.map(s => s.url).join(', ')}</p>` : ''}
+  `;
+  banner.style.display = 'block';
+}
+
+function getMethodColor(method) {
+  const colors = { get: 'method-get-badge', post: 'method-post-badge', put: 'method-put-badge', delete: 'method-delete-badge', patch: 'method-patch-badge' };
+  return colors[method] || 'method-get-badge';
+}
+
+function buildCurl(method, path, op, server) {
+  const baseUrl = server || (specData.servers?.[0]?.url || 'https://api.example.com');
+  let curl = `curl -X ${method.toUpperCase()} "${baseUrl}${path}"`;
+  if (op.parameters) {
+    const query = op.parameters.filter(p => p.in === 'query' && p.required);
+    if (query.length) {
+      const qs = query.map(p => `\\\n  -d "${p.name}=VALUE"`).join('');
+      curl += qs;
+    }
+  }
+  if (op.requestBody) {
+    curl += ` \\\n  -H "Content-Type: application/json"`;
+    curl += ` \\\n  -d '{}'`;
+  }
+  return curl;
+}
+
+function renderEndpoints(filter = '') {
+  const paths = specData.paths || {};
+  const server = specData.servers?.[0]?.url || '';
+
+  // Group by tag
+  const groups = {};
+  Object.entries(paths).forEach(([path, methods]) => {
+    Object.entries(methods).forEach(([method, op]) => {
+      if (!['get','post','put','delete','patch','options','head'].includes(method)) return;
+      if (filter && !path.toLowerCase().includes(filter) && !method.toLowerCase().includes(filter) && !(op.summary||'').toLowerCase().includes(filter) && !(op.tags||[]).some(t => t.toLowerCase().includes(filter))) return;
+      const tag = (op.tags || ['Default'])[0];
+      if (!groups[tag]) groups[tag] = [];
+      groups[tag].push({ path, method, op, server });
+    });
+  });
+
+  let html = '';
+  Object.entries(groups).forEach(([tag, endpoints]) => {
+    html += `<div class="tag-group">
+      <div class="tag-header">${tag} <span class="count">${endpoints.length} endpoints</span></div>`;
+    endpoints.forEach(ep => {
+      const methodCls = getMethodColor(ep.method);
+      html += `<div class="endpoint-item">
+        <div class="endpoint-summary" onclick="this.nextElementSibling.classList.toggle('open')">
+          <span class="method-badge ${methodCls}">${ep.method}</span>
+          <span class="path">${ep.path}</span>
+          <span class="desc">${ep.op.summary || ep.op.operationId || ''}</span>
+        </div>
+        <div class="endpoint-detail">
+          ${ep.op.description ? `<p style="font-size:13px;color:var(--text2);margin-bottom:8px">${ep.op.description}</p>` : ''}
+          ${renderParams(ep.op.parameters)}
+          ${renderRequestBody(ep.op.requestBody)}
+          <div style="margin-top:8px"><span style="font-size:11px;color:var(--text2)">cURL Command:</span>
+            <div class="curl-box"><span class="copy-btn" data-curl="${ep.method} ${ep.path}">Copy</span>${buildCurl(ep.method, ep.path, ep.op, ep.server)}</div>
+          </div>
+        </div>
+      </div>`;
+    });
+    html += '</div>';
+  });
+
+  $('resultArea').innerHTML = html || '<div class="card" style="text-align:center;padding:30px;color:var(--text2)">No endpoints match your search</div>';
+
+  // Copy curl buttons
+  $('resultArea').querySelectorAll('.copy-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const curlBox = btn.parentElement;
+      const text = curlBox.textContent.replace('Copy', '').trim();
+      navigator.clipboard.writeText(text).then(() => toast('cURL copied!'));
+    });
+  });
+}
+
+function renderParams(params) {
+  if (!params || !params.length) return '';
+  return `<table class="param-table">
+    <tr><th>Param</th><th>In</th><th>Type</th><th>Required</th><th>Description</th></tr>
+    ${params.map(p => `<tr>
+      <td><strong>${p.name}</strong></td><td>${p.in}</td>
+      <td>${p.schema?.type || 'string'}</td>
+      <td>${p.required ? '<span class="required">YES</span>' : 'no'}</td>
+      <td style="color:var(--text2)">${p.description || ''}</td>
+    </tr>`).join('')}
+  </table>`;
+}
+
+function renderRequestBody(body) {
+  if (!body) return '';
+  let html = '<div style="margin-top:8px"><span style="font-size:11px;color:var(--text2)">Request Body:</span>';
+  if (body.content?.['application/json']?.schema) {
+    html += `<div class="curl-box" style="max-height:200px;overflow:auto;font-size:11px">${JSON.stringify(body.content['application/json'].schema, null, 2)}</div>`;
+  }
+  html += '</div>';
+  return html;
+}
+
+$('loadBtn').addEventListener('click', () => {
+  const text = $('specInput').value.trim();
+  if (!text) { toast('Paste an OpenAPI spec', 'error'); return; }
+  loadSpec(text);
+});
+
+$('sampleBtn').addEventListener('click', () => {
+  const sample = {
+    openapi: '3.0.0',
+    info: { title: 'Pet Store API', version: '1.0.0', description: 'A sample pet store API for demonstration' },
+    servers: [{ url: 'https://petstore.example.com/v1' }],
+    paths: {
+      '/pets': {
+        get: { tags: ['Pets'], summary: 'List all pets', operationId: 'listPets', parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer' }, description: 'Max items to return' }], responses: { '200': { description: 'A list of pets' } } },
+        post: { tags: ['Pets'], summary: 'Create a pet', operationId: 'createPet', requestBody: { content: { 'application/json': { schema: { type: 'object', properties: { name: { type: 'string' }, species: { type: 'string' } } } } } }, responses: { '201': { description: 'Created' } } }
+      },
+      '/pets/{petId}': {
+        get: { tags: ['Pets'], summary: 'Get pet by ID', operationId: 'getPet', parameters: [{ name: 'petId', in: 'path', required: true, schema: { type: 'string' }, description: 'Pet ID' }], responses: { '200': { description: 'Pet details' } } },
+        delete: { tags: ['Pets'], summary: 'Delete a pet', operationId: 'deletePet', parameters: [{ name: 'petId', in: 'path', required: true, schema: { type: 'string' } }], responses: { '204': { description: 'Deleted' } } }
+      }
+    }
+  };
+  $('specInput').value = JSON.stringify(sample, null, 2);
+  loadSpec(JSON.stringify(sample, null, 2));
+});
+
+$('fileLoadBtn').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    $('specInput').value = ev.target.result;
+    loadSpec(ev.target.result);
+  };
+  reader.readAsText(file);
+});
+
+$('searchInput').addEventListener('input', () => {
+  renderEndpoints($('searchInput').value.toLowerCase());
+});
+</script>
+</body>
+</html>

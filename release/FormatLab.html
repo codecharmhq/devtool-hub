@@ -1,0 +1,1545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FormatLab - JSON/YAML/TOML Editor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js" onload="window.__yamlLoaded=true" onerror="console.warn('js-yaml CDN failed, using fallback')"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg-primary: #1e1e1e;
+  --bg-secondary: #252526;
+  --bg-tertiary: #2d2d2d;
+  --bg-hover: #2a2d2e;
+  --bg-active: #37373d;
+  --border-color: #3c3c3c;
+  --text-primary: #cccccc;
+  --text-secondary: #969696;
+  --text-muted: #6e6e6e;
+  --accent: #007acc;
+  --accent-hover: #1a8ad4;
+  --danger: #f44747;
+  --warning: #cca700;
+  --success: #4ec9b0;
+  --string-color: #ce9178;
+  --number-color: #b5cea8;
+  --boolean-color: #569cd6;
+  --key-color: #9cdcfe;
+  --null-color: #569cd6;
+  --comment-color: #6a9955;
+  --tag-color: #d7ba7d;
+  --date-color: #b5cea8;
+  --search-highlight: rgba(226, 226, 46, 0.2);
+  --search-current: rgba(226, 226, 46, 0.5);
+  --error-bg: rgba(244, 71, 71, 0.15);
+  --error-line: rgba(244, 71, 71, 0.3);
+  --font-mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', 'Courier New', monospace;
+  --font-size: 14px;
+  --line-height: 1.5;
+  --toolbar-height: 44px;
+  --status-height: 26px;
+  --gutter-width: 44px;
+}
+html, body { height: 100%; overflow: hidden; background: var(--bg-primary); color: var(--text-primary); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: var(--font-size); }
+
+/* ===== App Layout ===== */
+#app { display: flex; flex-direction: column; height: 100vh; }
+
+/* ===== Toolbar ===== */
+#toolbar { display: flex; align-items: center; gap: 8px; height: var(--toolbar-height); padding: 0 12px; background: var(--bg-secondary); border-bottom: 1px solid var(--border-color); flex-shrink: 0; }
+#toolbar .logo { font-weight: 700; font-size: 15px; color: var(--accent); letter-spacing: 0.5px; margin-right: 8px; user-select: none; white-space: nowrap; }
+.toolbar-group { display: flex; align-items: center; gap: 6px; }
+.toolbar-group .sep { width: 1px; height: 22px; background: var(--border-color); margin: 0 6px; }
+#toolbar select { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 3px; padding: 3px 8px; font-size: 12px; cursor: pointer; outline: none; }
+#toolbar select:hover { border-color: var(--accent); }
+#toolbar button { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 3px; padding: 4px 10px; font-size: 12px; cursor: pointer; white-space: nowrap; transition: all 0.1s; }
+#toolbar button:hover { background: var(--bg-hover); border-color: var(--text-muted); }
+#toolbar button:active { background: var(--bg-active); }
+#toolbar button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+#toolbar button.primary:hover { background: var(--accent-hover); }
+.convert-group { display: flex; gap: 2px; }
+.convert-group button { font-size: 11px; padding: 4px 6px; }
+.search-box { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.search-box input { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 3px; padding: 3px 8px; font-size: 12px; width: 160px; outline: none; }
+.search-box input:focus { border-color: var(--accent); }
+.search-box input::placeholder { color: var(--text-muted); }
+.search-box .count { font-size: 11px; color: var(--text-muted); min-width: 36px; text-align: center; }
+.search-box .nav-btn { padding: 2px 6px; font-size: 10px; }
+#btnExport { font-size: 14px; padding: 2px 10px; }
+
+/* ===== Main Content ===== */
+#mainContent { flex: 1; display: flex; overflow: hidden; position: relative; }
+
+/* ===== Editor Panel ===== */
+#editorPanel { flex: 1; display: flex; overflow: hidden; background: var(--bg-primary); min-width: 300px; position: relative; }
+#lineNumbers { width: var(--gutter-width); flex-shrink: 0; background: var(--bg-secondary); border-right: 1px solid var(--border-color); overflow: hidden; position: relative; user-select: none; }
+#lineNumbers .ln { display: block; height: calc(var(--font-size) * var(--line-height)); line-height: calc(var(--font-size) * var(--line-height)); padding: 0 8px 0 10px; text-align: right; font-family: var(--font-mono); font-size: var(--font-size); color: var(--text-muted); }
+#lineNumbers .ln.error { background: var(--error-line); color: var(--danger); }
+#lineNumbers .ln.active { color: var(--text-primary); }
+#editorContainer { flex: 1; position: relative; overflow: hidden; }
+#editorContainer .highlight-layer, #editorContainer .editor-textarea { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 8px 12px; margin: 0; border: none; outline: none; font-family: var(--font-mono); font-size: var(--font-size); line-height: var(--line-height); tab-size: 2; white-space: pre; overflow: auto; resize: none; word-wrap: normal; }
+#editorContainer .highlight-layer { z-index: 1; background: transparent; color: var(--text-primary); pointer-events: none; }
+#editorContainer .highlight-layer .hl-string { color: var(--string-color); }
+#editorContainer .highlight-layer .hl-number { color: var(--number-color); }
+#editorContainer .highlight-layer .hl-boolean { color: var(--boolean-color); }
+#editorContainer .highlight-layer .hl-key { color: var(--key-color); }
+#editorContainer .highlight-layer .hl-null { color: var(--null-color); font-style: italic; }
+#editorContainer .highlight-layer .hl-comment { color: var(--comment-color); font-style: italic; }
+#editorContainer .highlight-layer .hl-tag { color: var(--tag-color); }
+#editorContainer .highlight-layer .hl-date { color: var(--date-color); }
+#editorContainer .highlight-layer .hl-punct { color: var(--text-primary); }
+#editorContainer .highlight-layer .hl-search { background: var(--search-highlight); border-radius: 2px; }
+#editorContainer .highlight-layer .hl-search-current { background: var(--search-current); border-radius: 2px; }
+#editorContainer .editor-textarea { z-index: 2; background: transparent; color: transparent; caret-color: var(--text-primary); }
+#editorContainer .editor-textarea::selection { background: rgba(38, 79, 120, 0.8); }
+
+/* ===== Resize Handle ===== */
+#resizeHandle { width: 5px; cursor: col-resize; background: var(--border-color); flex-shrink: 0; z-index: 10; transition: background 0.1s; }
+#resizeHandle:hover, #resizeHandle.active { background: var(--accent); }
+
+/* ===== Tree Panel ===== */
+#treePanel { width: 350px; min-width: 200px; display: flex; flex-direction: column; background: var(--bg-secondary); border-left: 1px solid var(--border-color); overflow: hidden; }
+#treePanel #treeHeader { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--border-color); font-size: 12px; color: var(--text-secondary); flex-shrink: 0; }
+#treePanel #treeHeader .title { font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; font-size: 11px; }
+#treePanel #treeHeader .actions { display: flex; gap: 4px; }
+#treePanel #treeHeader .actions button { background: none; border: 1px solid var(--border-color); color: var(--text-secondary); border-radius: 3px; padding: 1px 6px; font-size: 11px; cursor: pointer; }
+#treePanel #treeHeader .actions button:hover { background: var(--bg-hover); color: var(--text-primary); }
+#treeContent { flex: 1; overflow: auto; padding: 8px 0; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; }
+.tree-node { padding: 1px 12px 1px 0; white-space: nowrap; }
+.tree-node .toggle { display: inline-block; width: 14px; cursor: pointer; color: var(--text-muted); user-select: none; flex-shrink: 0; text-align: center; font-size: 10px; }
+.tree-node .toggle:hover { color: var(--text-primary); }
+.tree-node .tv-key { color: var(--key-color); }
+.tree-node .tv-colon { color: var(--text-muted); margin-right: 3px; }
+.tree-node .tv-string { color: var(--string-color); }
+.tree-node .tv-string::before, .tree-node .tv-string::after { content: '"'; color: var(--text-muted); }
+.tree-node .tv-number { color: var(--number-color); }
+.tree-node .tv-boolean { color: var(--boolean-color); }
+.tree-node .tv-null { color: var(--null-color); font-style: italic; }
+.tree-node .tv-date { color: var(--date-color); }
+.tree-node .tv-bracket { color: var(--text-muted); }
+.tree-node .tv-ellipsis { color: var(--text-muted); font-style: italic; font-size: 11px; }
+.tree-node .tv-type { font-size: 10px; color: var(--text-muted); background: var(--bg-tertiary); padding: 0 5px; border-radius: 3px; margin-left: 4px; }
+.tree-children { padding-left: 16px; }
+.tree-children.collapsed { display: none; }
+.tree-line { display: flex; align-items: center; gap: 2px; padding: 1px 12px 1px 8px; cursor: default; }
+.tree-line:hover { background: var(--bg-hover); }
+.tree-line .copy-hint { display: none; font-size: 10px; color: var(--text-muted); margin-left: 6px; padding: 0 4px; border-radius: 2px; background: var(--bg-tertiary); }
+.tree-line:hover .copy-hint { display: inline; }
+
+/* ===== Status Bar ===== */
+#statusBar { display: flex; align-items: center; gap: 8px; height: var(--status-height); padding: 0 12px; background: var(--accent); flex-shrink: 0; font-size: 12px; color: #fff; }
+#statusBar .sep { opacity: 0.4; }
+#statusBar #statusError { margin-left: auto; }
+#statusBar #statusError.has-error { background: rgba(255,255,255,0.2); padding: 0 8px; border-radius: 3px; }
+
+/* ===== Scrollbar ===== */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 5px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* ===== Toast ===== */
+#toast { position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%); background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-color); border-radius: 6px; padding: 8px 16px; font-size: 13px; z-index: 999; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+#toast.show { opacity: 1; pointer-events: auto; }
+
+/* ===== Responsive ===== */
+@media (max-width: 900px) {
+  #treePanel { width: 250px; }
+  .search-box input { width: 110px; }
+  #toolbar { gap: 4px; padding: 0 6px; }
+  #toolbar button { padding: 3px 6px; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Toolbar -->
+  <header id="toolbar">
+    <span class="logo">FormatLab</span>
+    <select id="formatSelect">
+      <option value="json">JSON</option>
+      <option value="yaml">YAML</option>
+      <option value="toml">TOML</option>
+      <option value="csv">CSV</option>
+      <option value="tsv">TSV</option>
+      <option value="sql">SQL INSERT</option>
+    </select>
+    <div class="toolbar-group">
+      <button id="btnBeautify">Beautify</button>
+      <button id="btnCompress">Compress</button>
+      <span class="sep"></span>
+    </div>
+    <div class="toolbar-group convert-group">
+      <button id="btnToJson">&#8594; JSON</button>
+      <button id="btnToYaml">&#8594; YAML</button>
+      <button id="btnToCsv">&#8594; CSV</button>
+      <button id="btnToTsv">&#8594; TSV</button>
+      <button id="btnToSql">&#8594; SQL</button>
+      <span class="sep"></span>
+    </div>
+    <div class="toolbar-group">
+      <button id="btnValidate">Validate</button>
+      <span class="sep"></span>
+    </div>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="Search..." autocomplete="off">
+      <span class="count" id="searchCount">0/0</span>
+      <button class="nav-btn" id="searchPrev" title="Previous match">&#9650;</button>
+      <button class="nav-btn" id="searchNext" title="Next match">&#9660;</button>
+    </div>
+    <button id="btnExport" title="Download file">&#11015;</button>
+  </header>
+
+  <!-- Main -->
+  <main id="mainContent">
+    <!-- Editor -->
+    <div id="editorPanel">
+      <div id="lineNumbers"></div>
+      <div id="editorContainer">
+        <pre class="highlight-layer" id="highlightLayer" aria-hidden="true"><code id="highlightCode"></code></pre>
+        <textarea class="editor-textarea" id="editor" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder='Paste or type structured data here...'></textarea>
+      </div>
+    </div>
+    <div id="resizeHandle"></div>
+    <!-- Tree -->
+    <div id="treePanel">
+      <div id="treeHeader">
+        <span class="title">Tree View</span>
+        <div class="actions">
+          <button id="btnExpandAll" title="Expand all">&#8862;</button>
+          <button id="btnCollapseAll" title="Collapse all">&#8863;</button>
+        </div>
+      </div>
+      <div id="treeContent"><div style="padding:20px;color:var(--text-muted);font-size:13px;text-align:center;">Enter data to see tree view</div></div>
+    </div>
+  </main>
+
+  <!-- Status Bar -->
+  <footer id="statusBar">
+    <span id="statusFormat">JSON</span>
+    <span class="sep">|</span>
+    <span id="statusLines">0 lines</span>
+    <span class="sep">|</span>
+    <span id="statusSize">0 B</span>
+    <span id="statusError"></span>
+  </footer>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ========================================================================
+// SECTION 1: TOML Parser & Serializer
+// ========================================================================
+
+class TOMLParser {
+  constructor(input) {
+    this.input = input;
+    this.idx = 0;
+    this.line = 1;
+    this.col = 1;
+    this.root = {};
+    this.curTable = this.root;
+    this.curPath = [];
+    this.errors = [];
+  }
+
+  parse() {
+    try {
+      this.skipWS();
+      while (this.idx < this.input.length) {
+        if (this.peek() === '#') { this.skipComment(); this.skipWS(); continue; }
+        if (this.peek() === '[') { this.parseHeader(); }
+        else if (this.peek() === '\n' || this.peek() === '\r') { this.skipWS(); }
+        else { this.parseKeyVal(); }
+        this.skipWS();
+      }
+    } catch (e) {
+      this.errors.push({ line: this.line, message: e.message });
+    }
+    return { data: this.root, errors: this.errors };
+  }
+
+  peek() { return this.input[this.idx] || ''; }
+
+  advance() {
+    if (this.idx >= this.input.length) return '';
+    const ch = this.input[this.idx++];
+    if (ch === '\n') { this.line++; this.col = 1; }
+    else { this.col++; }
+    return ch;
+  }
+
+  expect(ch) {
+    this.skipWS();
+    if (this.peek() !== ch) {
+      throw new Error(`Expected '${ch}' at line ${this.line}, got '${this.peek()}'`);
+    }
+    this.advance();
+  }
+
+  skipWS() {
+    while (this.idx < this.input.length) {
+      const ch = this.peek();
+      if (ch === ' ' || ch === '\t' || ch === '\r') { this.advance(); }
+      else if (ch === '\n') { this.advance(); }
+      else break;
+    }
+  }
+
+  skipWSInline() {
+    while (this.idx < this.input.length) {
+      const ch = this.peek();
+      if (ch === ' ' || ch === '\t') { this.advance(); }
+      else break;
+    }
+  }
+
+  skipComment() {
+    while (this.idx < this.input.length && this.peek() !== '\n') this.advance();
+  }
+
+  parseHeader() {
+    this.advance(); // consume '['
+    if (this.peek() === '[') {
+      this.advance();
+      this.skipWSInline();
+      const key = this.parseKey();
+      this.skipWSInline();
+      this.expect(']');
+      this.skipWSInline();
+      this.expect(']');
+      this.navigateTo(key, true);
+    } else {
+      this.skipWSInline();
+      const key = this.parseKey();
+      this.skipWSInline();
+      this.expect(']');
+      this.navigateTo(key, false);
+    }
+  }
+
+  parseKey() {
+    const segments = [this.parseKeySegment()];
+    while (true) {
+      this.skipWSInline();
+      if (this.peek() === '.') {
+        this.advance();
+        this.skipWSInline();
+        segments.push(this.parseKeySegment());
+      } else break;
+    }
+    return segments;
+  }
+
+  parseKeySegment() {
+    const ch = this.peek();
+    if (ch === '"') return this.parseBasicString();
+    if (ch === "'") return this.parseLiteralString();
+    let start = this.idx;
+    while (this.idx < this.input.length && /[A-Za-z0-9_-]/.test(this.peek())) this.advance();
+    if (this.idx === start) throw new Error(`Empty key at line ${this.line}`);
+    return this.input.substring(start, this.idx);
+  }
+
+  parseKeyVal() {
+    const keys = this.parseKey();
+    this.skipWSInline();
+    this.expect('=');
+    this.skipWSInline();
+    const value = this.parseValue();
+    let obj = this.curTable;
+    for (let i = 0; i < keys.length - 1; i++) {
+      const k = keys[i];
+      if (!(k in obj)) obj[k] = {};
+      obj = obj[k];
+    }
+    obj[keys[keys.length - 1]] = value;
+  }
+
+  navigateTo(segments, isArrayOfTables) {
+    this.curTable = this.root;
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      if (isArrayOfTables && i === segments.length - 1) {
+        if (!(seg in this.curTable)) this.curTable[seg] = [];
+        if (!Array.isArray(this.curTable[seg])) {
+          throw new Error(`Key '${seg}' is not an array at line ${this.line}`);
+        }
+        const newTable = {};
+        this.curTable[seg].push(newTable);
+        this.curTable = newTable;
+      } else {
+        if (!(seg in this.curTable)) this.curTable[seg] = {};
+        if (typeof this.curTable[seg] !== 'object' || Array.isArray(this.curTable[seg])) {
+          throw new Error(`Key '${seg}' is not a table at line ${this.line}`);
+        }
+        this.curTable = this.curTable[seg];
+      }
+    }
+    this.curPath = segments;
+  }
+
+  parseValue() {
+    this.skipWSInline();
+    const ch = this.peek();
+    if (ch === '"') {
+      if (this.input.substring(this.idx, this.idx + 3) === '"""') return this.parseMultilineBasicString();
+      return this.parseBasicString();
+    }
+    if (ch === "'") {
+      if (this.input.substring(this.idx, this.idx + 3) === "'''") return this.parseMultilineLiteralString();
+      return this.parseLiteralString();
+    }
+    if (ch === '[') return this.parseArray();
+    if (ch === '{') return this.parseInlineTable();
+    if (ch === 't' || ch === 'f') {
+      const word = this.parseBareWord();
+      if (word === 'true') return true;
+      if (word === 'false') return false;
+      throw new Error(`Unexpected value '${word}' at line ${this.line}`);
+    }
+    if (ch === '+' || ch === '-' || ch === '.' || /\d/.test(ch)) {
+      return this.parseNumberOrDate();
+    }
+    const word = this.parseBareWord();
+    if (word === 'true') return true;
+    if (word === 'false') return false;
+    if (word === 'inf' || word === '+inf') return Infinity;
+    if (word === '-inf') return -Infinity;
+    if (word === 'nan' || word === '+nan' || word === '-nan') return NaN;
+    throw new Error(`Unexpected value '${word}' at line ${this.line}`);
+  }
+
+  parseBareWord() {
+    let start = this.idx;
+    while (this.idx < this.input.length && /[A-Za-z0-9_+\-.]/.test(this.peek())) this.advance();
+    return this.input.substring(start, this.idx);
+  }
+
+  parseBasicString() {
+    this.advance();
+    let result = '';
+    while (this.idx < this.input.length) {
+      let ch = this.advance();
+      if (ch === '"') return result;
+      if (ch === '\\') {
+        const next = this.advance();
+        switch (next) {
+          case 'b': result += '\b'; break;
+          case 't': result += '\t'; break;
+          case 'n': result += '\n'; break;
+          case 'f': result += '\f'; break;
+          case 'r': result += '\r'; break;
+          case '"': result += '"'; break;
+          case '\\': result += '\\'; break;
+          case 'u': result += String.fromCodePoint(parseInt(this.advance()+this.advance()+this.advance()+this.advance(), 16)); break;
+          default: result += next;
+        }
+      } else if (ch === '\n') {
+        throw new Error('Newline in basic string at line ' + this.line);
+      } else {
+        result += ch;
+      }
+    }
+    throw new Error('Unterminated basic string');
+  }
+
+  parseLiteralString() {
+    this.advance();
+    let result = '';
+    while (this.idx < this.input.length) {
+      const ch = this.advance();
+      if (ch === "'") return result;
+      if (ch === '\n') throw new Error('Newline in literal string at line ' + this.line);
+      result += ch;
+    }
+    throw new Error('Unterminated literal string');
+  }
+
+  parseMultilineBasicString() {
+    this.advance(); this.advance(); this.advance();
+    if (this.peek() === '\n') this.advance();
+    let result = '';
+    while (this.idx < this.input.length) {
+      if (this.input.substring(this.idx, this.idx + 3) === '"""') {
+        if (result.endsWith('\\')) {
+          result = result.slice(0, -1);
+          this.advance(); this.advance(); this.advance();
+          if (this.peek() === '\n') this.advance();
+          continue;
+        }
+        this.advance(); this.advance(); this.advance();
+        while (this.peek() === '"') this.advance();
+        return result;
+      }
+      const ch = this.advance();
+      if (ch === '\\') {
+        if (this.peek() === '\n' || this.peek() === '\r') {
+          if (this.peek() === '\r') this.advance();
+          if (this.peek() === '\n') this.advance();
+          continue;
+        }
+        const next = this.advance();
+        switch (next) {
+          case 'b': result += '\b'; break;
+          case 't': result += '\t'; break;
+          case 'n': result += '\n'; break;
+          case 'f': result += '\f'; break;
+          case 'r': result += '\r'; break;
+          case '"': result += '"'; break;
+          case '\\': result += '\\'; break;
+          case 'u': result += String.fromCodePoint(parseInt(this.advance()+this.advance()+this.advance()+this.advance(), 16)); break;
+          default: result += next;
+        }
+      } else {
+        result += ch;
+      }
+    }
+    throw new Error('Unterminated multiline basic string');
+  }
+
+  parseMultilineLiteralString() {
+    this.advance(); this.advance(); this.advance();
+    if (this.peek() === '\n') this.advance();
+    let result = '';
+    while (this.idx < this.input.length) {
+      if (this.input.substring(this.idx, this.idx + 3) === "'''") {
+        this.advance(); this.advance(); this.advance();
+        while (this.peek() === "'") this.advance();
+        return result;
+      }
+      result += this.advance();
+    }
+    throw new Error('Unterminated multiline literal string');
+  }
+
+  parseArray() {
+    this.advance();
+    const arr = [];
+    this.skipWS();
+    if (this.peek() === ']') { this.advance(); return arr; }
+    while (this.idx < this.input.length) {
+      arr.push(this.parseValue());
+      this.skipWS();
+      if (this.peek() === ']') { this.advance(); return arr; }
+      if (this.peek() === ',') { this.advance(); this.skipWS(); }
+      else if (this.peek() === '\n' || this.peek() === '\r') { this.skipWS(); }
+      else throw new Error(`Expected ',' or ']' in array at line ${this.line}`);
+    }
+    throw new Error('Unterminated array');
+  }
+
+  parseInlineTable() {
+    this.advance();
+    const obj = {};
+    this.skipWS();
+    if (this.peek() === '}') { this.advance(); return obj; }
+    while (this.idx < this.input.length) {
+      const keys = this.parseKey();
+      this.skipWSInline();
+      this.expect('=');
+      this.skipWSInline();
+      const value = this.parseValue();
+      let target = obj;
+      for (let i = 0; i < keys.length - 1; i++) {
+        if (!(keys[i] in target)) target[keys[i]] = {};
+        target = target[keys[i]];
+      }
+      target[keys[keys.length - 1]] = value;
+      this.skipWS();
+      if (this.peek() === '}') { this.advance(); return obj; }
+      if (this.peek() === ',') { this.advance(); this.skipWS(); }
+      else throw new Error(`Expected ',' or '}' in inline table at line ${this.line}`);
+    }
+    throw new Error('Unterminated inline table');
+  }
+
+  parseNumberOrDate() {
+    let start = this.idx;
+    while (this.idx < this.input.length && /[0-9eE+\-._xXoObBa-fA-F:]/.test(this.peek())) this.advance();
+    if (this.idx < this.input.length && /[Zz]/.test(this.peek())) this.advance();
+    const token = this.input.substring(start, this.idx);
+
+    // Date/time patterns
+    if (/^\d{4}-\d{2}-\d{2}/.test(token)) {
+      const parsed = new Date(token);
+      if (!isNaN(parsed.getTime())) return parsed;
+      return token;
+    }
+    if (/^\d{2}:\d{2}/.test(token)) return token;
+
+    const norm = token.replace(/_/g, '');
+    if (/^0[xX][0-9a-fA-F]+$/.test(norm)) return parseInt(norm, 16);
+    if (/^0[oO][0-7]+$/.test(norm)) return parseInt(norm, 8);
+    if (/^0[bB][01]+$/.test(norm)) return parseInt(norm, 2);
+    if (/^[+-]?\d+\.\d*([eE][+-]?\d+)?$/.test(norm) || /^[+-]?\d*\.\d+([eE][+-]?\d+)?$/.test(norm) || /^[+-]?\d+[eE][+-]?\d+$/.test(norm)) return parseFloat(norm);
+    if (/^[+-]?\d+$/.test(norm)) return parseInt(norm, 10);
+    if (norm === 'inf' || norm === '+inf') return Infinity;
+    if (norm === '-inf') return -Infinity;
+    if (norm === 'nan' || norm === '+nan' || norm === '-nan') return NaN;
+    return token;
+  }
+}
+
+function stringifyTOML(obj) {
+  let result = '';
+
+  function esc(s) {
+    return s.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t').replace(/\b/g, '\\b').replace(/\f/g, '\\f');
+  }
+
+  function fmt(v) {
+    if (v === null || v === undefined) return '""';
+    if (typeof v === 'string') return '"' + esc(v) + '"';
+    if (typeof v === 'number') {
+      if (isNaN(v)) return 'nan';
+      if (!isFinite(v)) return (v > 0 ? '' : '-') + 'inf';
+      return String(v);
+    }
+    if (typeof v === 'boolean') return v ? 'true' : 'false';
+    if (v instanceof Date) return v.toISOString();
+    if (Array.isArray(v)) {
+      if (v.length > 0 && v.every(x => typeof x === 'object' && x !== null && !Array.isArray(x))) return null;
+      return '[' + v.map(x => fmt(x)).join(', ') + ']';
+    }
+    if (typeof v === 'object') {
+      const es = Object.entries(v);
+      if (es.length === 0) return '{}';
+      return '{ ' + es.map(([k, x]) => k + ' = ' + fmt(x)).join(', ') + ' }';
+    }
+    return '""';
+  }
+
+  function isSimple(v) { return v === null || v === undefined || typeof v !== 'object' || v instanceof Date; }
+  function isInlineable(v) { return typeof v === 'object' && v !== null && !Array.isArray(v) && !(v instanceof Date) && Object.values(v).every(isSimple); }
+
+  function ser(path, obj) {
+    const hasS = Object.entries(obj).some(([k, v]) => isSimple(v));
+    if (path.length > 0 && hasS) result += '[' + path.join('.') + ']\n';
+    for (const [key, value] of Object.entries(obj)) {
+      if (isSimple(value)) result += key + ' = ' + fmt(value) + '\n';
+    }
+    for (const [key, value] of Object.entries(obj)) {
+      if (isSimple(value)) continue;
+      const np = path.length > 0 ? [...path, key] : [key];
+      if (Array.isArray(value)) {
+        if (value.length > 0 && value.every(x => typeof x === 'object' && x !== null && !Array.isArray(x))) {
+          for (const item of value) { result += '[[' + np.join('.') + ']]\n'; ser(np, item); }
+        } else {
+          result += key + ' = ' + fmt(value) + '\n';
+        }
+      } else if (isInlineable(value)) {
+        result += key + ' = ' + fmt(value) + '\n';
+      } else {
+        ser(np, value);
+      }
+    }
+  }
+
+  ser([], obj);
+  return result.trim() + '\n';
+}
+
+// ========================================================================
+// SECTION 2: YAML Fallback Parser & Serializer
+// ========================================================================
+
+class YAMLFallbackParser {
+  constructor(input) {
+    this.input = input;
+    this.lines = input.split('\n');
+    this.idx = 0;
+    this.errors = [];
+  }
+
+  parse() {
+    try {
+      const result = this.parseNode(-1);
+      return { data: result !== undefined ? result : {}, errors: this.errors };
+    } catch (e) {
+      this.errors.push({ line: this.idx + 1, message: e.message });
+      return { data: {}, errors: this.errors };
+    }
+  }
+
+  getLineInfo() {
+    if (this.idx >= this.lines.length) return null;
+    const raw = this.lines[this.idx];
+    const trimmed = raw.trimStart();
+    if (trimmed === '' || trimmed.startsWith('#')) return null;
+    const indent = raw.length - trimmed.length;
+    const cleaned = this.stripComment(trimmed).trimEnd();
+    if (cleaned === '') return null;
+    return { indent, text: cleaned };
+  }
+
+  stripComment(line) {
+    let inSQ = false, inDQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === "'" && !inDQ) inSQ = !inSQ;
+      else if (ch === '"' && !inSQ) inDQ = !inDQ;
+      else if (ch === '#' && !inSQ && !inDQ) return line.substring(0, i).trimEnd();
+    }
+    return line;
+  }
+
+  findColon(str) {
+    let inSQ = false, inDQ = false;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      if (ch === "'" && !inDQ) { inSQ = !inSQ; continue; }
+      if (ch === '"' && !inSQ) { inDQ = !inDQ; continue; }
+      if (ch === ':' && !inSQ && !inDQ) return i;
+    }
+    return -1;
+  }
+
+  parseScalar(val) {
+    if (val === 'null' || val === '~') return null;
+    if (val === 'true' || val === 'yes' || val === 'on') return true;
+    if (val === 'false' || val === 'no' || val === 'off') return false;
+    const num = Number(val);
+    if (!isNaN(num) && val.trim() !== '' && /^[+-]?\d+(\.\d+)?([eE][+-]?\d+)?$/.test(val)) return num;
+    if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) return val.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, '\\').replace(/\\n/g, '\n');
+    if (val.startsWith("'") && val.endsWith("'") && val.length >= 2) return val.slice(1, -1);
+    return val;
+  }
+
+  parseNode(parentIndent) {
+    let result = null;
+    let isArray = false;
+    let lastKey = null;
+
+    while (this.idx < this.lines.length) {
+      const info = this.getLineInfo();
+      if (info === null) { this.idx++; continue; }
+      if (info.indent < parentIndent) break;
+
+      if (info.indent > parentIndent) {
+        const nested = this.parseNode(info.indent);
+        if (isArray && Array.isArray(result)) {
+          const last = result[result.length - 1];
+          if (typeof last === 'object' && last !== null && !Array.isArray(last) && typeof nested === 'object' && !Array.isArray(nested)) {
+            Object.assign(last, nested);
+          }
+        } else if (lastKey !== null && typeof result === 'object') {
+          result[lastKey] = nested;
+          lastKey = null;
+        }
+        continue;
+      }
+
+      const { text } = info;
+      if (text.startsWith('- ')) {
+        if (!isArray) { isArray = true; result = []; }
+        const content = text.substring(2).trimStart();
+        if (content === '' || content.startsWith('#')) {
+          this.idx++;
+          const ni = this.getLineInfo();
+          if (ni && ni.indent > info.indent) {
+            result.push(this.parseNode(info.indent));
+          } else {
+            result.push({});
+          }
+        } else {
+          const ci = this.findColon(content);
+          if (ci >= 0) {
+            const k = content.substring(0, ci).trim();
+            const v = content.substring(ci + 1).trim();
+            const item = {};
+            item[k] = v === '' ? {} : this.parseScalar(v);
+            result.push(item);
+          } else {
+            result.push(this.parseScalar(content));
+          }
+          this.idx++;
+        }
+      } else {
+        if (result === null) result = {};
+        if (isArray) break;
+        const ci = this.findColon(text);
+        if (ci < 0) { this.errors.push({ line: this.idx + 1, message: 'Expected key:value' }); this.idx++; continue; }
+        const k = text.substring(0, ci).trim();
+        const v = text.substring(ci + 1).trim();
+        lastKey = k;
+        if (v === '') {
+          this.idx++;
+          const ni = this.getLineInfo();
+          if (ni && ni.indent > info.indent) {
+            result[k] = this.parseNode(info.indent);
+          } else {
+            result[k] = {};
+          }
+        } else {
+          result[k] = this.parseScalar(v);
+          this.idx++;
+        }
+      }
+    }
+    return result !== null ? result : (isArray ? [] : {});
+  }
+}
+
+function stringifyYAML(obj, indent) {
+  if (indent === undefined) indent = 0;
+  const pad = '  '.repeat(indent);
+  let result = '';
+
+  function isSimple(v) { return v === null || v === undefined || typeof v !== 'object' || v instanceof Date; }
+
+  function fmt(v) {
+    if (v === null || v === undefined) return 'null';
+    if (typeof v === 'boolean') return v ? 'true' : 'false';
+    if (typeof v === 'number') {
+      if (!isFinite(v)) return v > 0 ? '.inf' : '-.inf';
+      if (isNaN(v)) return '.nan';
+      return String(v);
+    }
+    if (v instanceof Date) return v.toISOString();
+    if (typeof v === 'string') {
+      if (/[:\[\]{}|>&*!%@`#\n]/.test(v) || v === '' || v === 'null' || v === 'true' || v === 'false') {
+        return "'" + v.replace(/'/g, "''") + "'";
+      }
+      return v;
+    }
+    return String(v);
+  }
+
+  if (Array.isArray(obj)) {
+    for (const item of obj) {
+      if (isSimple(item)) {
+        result += pad + '- ' + fmt(item) + '\n';
+      } else if (Array.isArray(item)) {
+        result += pad + '- \n';
+        result += stringifyYAML(item, indent + 2);
+      } else if (typeof item === 'object' && item !== null) {
+        const es = Object.entries(item);
+        if (es.length === 0) { result += pad + '- {}\n'; }
+        else {
+          const [fk, fv] = es[0];
+          if (isSimple(fv)) {
+            result += pad + '- ' + fk + ': ' + fmt(fv) + '\n';
+          } else {
+            result += pad + '- ' + fk + ':\n';
+            result += stringifyYAML(fv, indent + 4);
+          }
+          for (let i = 1; i < es.length; i++) {
+            const [k, v] = es[i];
+            if (isSimple(v)) { result += pad + '  ' + k + ': ' + fmt(v) + '\n'; }
+            else { result += pad + '  ' + k + ':\n'; result += stringifyYAML(v, indent + 4); }
+          }
+        }
+      }
+    }
+  } else if (typeof obj === 'object' && obj !== null) {
+    for (const [key, value] of Object.entries(obj)) {
+      if (isSimple(value)) { result += pad + key + ': ' + fmt(value) + '\n'; }
+      else if (Array.isArray(value)) {
+        result += value.length === 0 ? pad + key + ': []\n' : pad + key + ':\n' + stringifyYAML(value, indent + 2);
+      } else if (typeof value === 'object' && value !== null) {
+        const es = Object.entries(value);
+        result += es.length === 0 ? pad + key + ': {}\n' : pad + key + ':\n' + stringifyYAML(value, indent + 2);
+      }
+    }
+  }
+  return result;
+}
+
+// ========================================================================
+// SECTION 3: Syntax Highlighting
+// ========================================================================
+
+function highlightJSON(text, searchMatches, currentMatchIdx) {
+  if (!text) return '';
+  const tokens = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '"') {
+      let start = i; i++;
+      while (i < text.length) { if (text[i] === '\\') { i += 2; continue; } if (text[i] === '"') { i++; break; } i++; }
+      tokens.push({ type: 'string', text: text.substring(start, i) });
+    } else if (/[0-9]/.test(text[i]) || (text[i] === '-' && i + 1 < text.length && /[0-9]/.test(text[i+1]))) {
+      let start = i; if (text[i] === '-') i++;
+      while (i < text.length && /[0-9eE.+\-]/.test(text[i])) i++;
+      tokens.push({ type: 'number', text: text.substring(start, i) });
+    } else if (text.substring(i, i + 4) === 'true' || text.substring(i, i + 5) === 'false') {
+      const word = text.substring(i, i + 5) === 'false' ? (i += 5, 'false') : (i += 4, 'true');
+      tokens.push({ type: 'keyword', text: word });
+    } else if (text.substring(i, i + 4) === 'null') { i += 4; tokens.push({ type: 'keyword', text: 'null' }); }
+    else { let start = i; i++; tokens.push({ type: 'plain', text: text.substring(start, i) }); }
+  }
+  return applyHighlights(tokens, text, searchMatches, currentMatchIdx);
+}
+
+function highlightYAML(text, searchMatches, currentMatchIdx) {
+  if (!text) return '';
+  const tokens = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '#') { let s = i; while (i < text.length && text[i] !== '\n') i++; tokens.push({ type: 'comment', text: text.substring(s, i) }); }
+    else if (text[i] === '"') { let s = i; i++; while (i < text.length) { if (text[i] === '\\') { i += 2; continue; } if (text[i] === '"') { i++; break; } i++; } tokens.push({ type: 'string', text: text.substring(s, i) }); }
+    else if (text[i] === "'") { let s = i; i++; while (i < text.length && text[i] !== "'") i++; if (i < text.length) i++; tokens.push({ type: 'string', text: text.substring(s, i) }); }
+    else if (/[0-9]/.test(text[i]) || (text[i] === '-' && i + 1 < text.length && /[0-9.]/.test(text[i+1]))) {
+      let s = i; if (text[i] === '-') i++; while (i < text.length && /[0-9eE.+\-]/.test(text[i])) i++; tokens.push({ type: 'number', text: text.substring(s, i) });
+    } else if (text.substring(i, i + 4) === 'true' || text.substring(i, i + 5) === 'false' || text.substring(i, i + 4) === 'null' || text[i] === '~') {
+      if (text[i] === '~') { i++; tokens.push({ type: 'keyword', text: '~' }); }
+      else if (text.substring(i, i + 5) === 'false') { i += 5; tokens.push({ type: 'keyword', text: 'false' }); }
+      else if (text.substring(i, i + 4) === 'true') { i += 4; tokens.push({ type: 'keyword', text: 'true' }); }
+      else if (text.substring(i, i + 4) === 'null') { i += 4; tokens.push({ type: 'keyword', text: 'null' }); }
+    } else if (text[i] === ':' && i + 1 < text.length && (text[i+1] === ' ' || text[i+1] === '\n' || text[i+1] === '\r')) {
+      tokens.push({ type: 'plain', text: ':' }); i++;
+    } else if (text[i] === '-' && i + 1 < text.length && text[i+1] === ' ') {
+      tokens.push({ type: 'tag', text: '- ' }); i += 2;
+    } else { let s = i; i++; tokens.push({ type: 'plain', text: text.substring(s, i) }); }
+  }
+  return applyHighlights(tokens, text, searchMatches, currentMatchIdx);
+}
+
+function highlightTOML(text, searchMatches, currentMatchIdx) {
+  if (!text) return '';
+  const tokens = [];
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '#') { let s = i; while (i < text.length && text[i] !== '\n') i++; tokens.push({ type: 'comment', text: text.substring(s, i) }); }
+    else if (text.substring(i, i + 3) === '"""') { let s = i; i += 3; while (i < text.length) { if (text.substring(i, i + 3) === '"""') { i += 3; break; } if (text[i] === '\\') i += 2; else i++; } tokens.push({ type: 'string', text: text.substring(s, i) }); }
+    else if (text.substring(i, i + 3) === "'''") { let s = i; i += 3; while (i < text.length) { if (text.substring(i, i + 3) === "'''") { i += 3; break; } i++; } tokens.push({ type: 'string', text: text.substring(s, i) }); }
+    else if (text[i] === '"') { let s = i; i++; while (i < text.length) { if (text[i] === '\\') { i += 2; continue; } if (text[i] === '"') { i++; break; } i++; } tokens.push({ type: 'string', text: text.substring(s, i) }); }
+    else if (text[i] === "'") { let s = i; i++; while (i < text.length && text[i] !== "'") i++; if (i < text.length) i++; tokens.push({ type: 'string', text: text.substring(s, i) }); }
+    else if (/[0-9]/.test(text[i]) || ((text[i] === '+' || text[i] === '-') && i + 1 < text.length && /[0-9.]/.test(text[i+1]))) {
+      let s = i; if (text[i] === '+' || text[i] === '-') i++;
+      while (i < text.length && /[0-9eE+\-._xXoOa-fA-F:]/.test(text[i])) i++; tokens.push({ type: 'number', text: text.substring(s, i) });
+    } else if (i + 9 < text.length && /^\d{4}-\d{2}-\d{2}/.test(text.substring(i))) {
+      let s = i; while (i < text.length && /[0-9TZ:+\-\s]/.test(text[i]) && text[i] !== '\n' && text[i] !== '#') i++; tokens.push({ type: 'date', text: text.substring(s, i) });
+    } else if (text.substring(i, i + 4) === 'true' || text.substring(i, i + 5) === 'false') {
+      if (text.substring(i, i + 5) === 'false') { i += 5; tokens.push({ type: 'keyword', text: 'false' }); }
+      else { i += 4; tokens.push({ type: 'keyword', text: 'true' }); }
+    } else if (text[i] === '[') { let s = i; while (i < text.length && text[i] !== '\n' && text[i] !== '#') i++; tokens.push({ type: 'tag', text: text.substring(s, i) }); }
+    else if (text[i] === '=') { tokens.push({ type: 'plain', text: '=' }); i++; }
+    else { let s = i; i++; tokens.push({ type: 'plain', text: text.substring(s, i) }); }
+  }
+  return applyHighlights(tokens, text, searchMatches, currentMatchIdx);
+}
+
+function applyHighlights(tokens, originalText, searchMatches, currentMatchIdx) {
+  if (!searchMatches || searchMatches.length === 0) {
+    return tokens.map(t => wrapToken(t)).join('');
+  }
+  const searchInfo = new Array(originalText.length).fill(null);
+  for (let m = 0; m < searchMatches.length; m++) {
+    const match = searchMatches[m];
+    for (let p = match.start; p < match.end && p < originalText.length; p++) {
+      searchInfo[p] = m === currentMatchIdx ? 'current' : 'normal';
+    }
+  }
+  let result = '';
+  let charPos = 0;
+  for (const token of tokens) {
+    const tokenText = token.text;
+    const tokenLen = tokenText.length;
+    let hasMatch = false;
+    for (let p = charPos; p < charPos + tokenLen && p < searchInfo.length; p++) {
+      if (searchInfo[p] !== null) { hasMatch = true; break; }
+    }
+    if (hasMatch && token.type === 'plain') {
+      result += applySearchToText(tokenText, charPos, searchInfo);
+    } else if (hasMatch) {
+      const highlighted = wrapToken(token);
+      const tagEnd = highlighted.indexOf('</span>');
+      if (tagEnd > 0) {
+        const openTag = highlighted.substring(0, highlighted.indexOf('>') + 1);
+        const content = highlighted.substring(highlighted.indexOf('>') + 1, tagEnd);
+        const closeTag = '</span>';
+        result += openTag + applySearchToText(content, charPos, searchInfo) + closeTag;
+      } else {
+        result += highlighted;
+      }
+    } else {
+      result += wrapToken(token);
+    }
+    charPos += tokenLen;
+  }
+  return result;
+}
+
+function applySearchToText(text, offset, searchInfo) {
+  let result = '';
+  for (let i = 0; i < text.length; i++) {
+    const info = searchInfo[offset + i];
+    const ch = text[i].replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    if (info === 'current') result += '<span class="hl-search-current">' + ch + '</span>';
+    else if (info === 'normal') result += '<span class="hl-search">' + ch + '</span>';
+    else result += ch;
+  }
+  return result;
+}
+
+function wrapToken(token) {
+  const e = token.text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  switch (token.type) {
+    case 'string': return '<span class="hl-string">' + e + '</span>';
+    case 'number': return '<span class="hl-number">' + e + '</span>';
+    case 'keyword': return '<span class="hl-boolean">' + e + '</span>';
+    case 'comment': return '<span class="hl-comment">' + e + '</span>';
+    case 'tag': return '<span class="hl-tag">' + e + '</span>';
+    case 'date': return '<span class="hl-date">' + e + '</span>';
+    default: return e;
+  }
+}
+
+// ========================================================================
+// SECTION 4: Tree View Renderer
+// ========================================================================
+
+function renderTreeView(data) {
+  if (data === undefined || data === null) {
+    return '<div style="padding:20px;color:var(--text-muted);text-align:center;">No data</div>';
+  }
+  return renderTreeValue(data, 'root', 0, true);
+
+  function renderTreeValue(value, key, depth, isRoot) {
+    if (value === null || value === undefined) {
+      return mkLine(depth, key, '<span class="tv-null">null</span>', 'null');
+    }
+    if (typeof value === 'string') {
+      const display = value.length > 200 ? value.substring(0, 200) + '...' : value;
+      return mkLine(depth, key, '<span class="tv-string">' + esc(display) + '</span>', value);
+    }
+    if (typeof value === 'number') {
+      return mkLine(depth, key, '<span class="tv-number">' + esc(String(value)) + '</span>', String(value));
+    }
+    if (typeof value === 'boolean') {
+      return mkLine(depth, key, '<span class="tv-boolean">' + value + '</span>', String(value));
+    }
+    if (value instanceof Date) {
+      return mkLine(depth, key, '<span class="tv-date">' + esc(value.toISOString()) + '</span>', value.toISOString());
+    }
+    if (Array.isArray(value)) {
+      return renderCollapsible(key, value, depth, 'Array', value.length + ' items',
+        () => value.map((item, idx) => renderTreeValue(item, idx, depth + 1, false)).join(''));
+    }
+    if (typeof value === 'object') {
+      const es = Object.entries(value);
+      if (es.length === 0) {
+        return mkLine(depth, key, '<span class="tv-bracket">{}</span>', '');
+      }
+      return renderCollapsible(key, value, depth, 'Object', es.length + ' keys',
+        () => es.map(([k, v]) => renderTreeValue(v, k, depth + 1, false)).join(''));
+    }
+    return mkLine(depth, key, esc(String(value)), String(value));
+  }
+
+  function mkLine(depth, key, valueHTML, copyVal) {
+    const indent = 8 + depth * 16;
+    const keyHTML = isRoot ? '' : '<span class="tv-key">' + esc(key) + '</span><span class="tv-colon">: </span>';
+    const copyAttr = copyVal ? ' data-copy="' + esc(copyVal) + '"' : '';
+    return '<div class="tree-line" style="padding-left:' + indent + 'px">' + keyHTML + valueHTML + '<span class="copy-hint"' + copyAttr + '>copy</span></div>';
+  }
+
+  function renderCollapsible(key, value, depth, typeName, summary, contentFn) {
+    const uid = 'tv-' + (renderCollapsible.counter = (renderCollapsible.counter || 0) + 1);
+    const indent = 8 + depth * 16;
+    const open = depth < 2;
+    let preview = '';
+    if (typeof value === 'object' && value !== null) {
+      const es = Object.entries(value);
+      if (es.length <= 3 && depth < 3) {
+        const parts = es.map(([k, v]) => {
+          if (typeof v === 'string') return esc(k) + ': "' + esc(v.length > 20 ? v.substring(0, 20) + '...' : v) + '"';
+          if (typeof v === 'number' || typeof v === 'boolean') return esc(k) + ': ' + String(v);
+          return esc(k) + ': ' + (Array.isArray(v) ? '[...]' : '{...}');
+        });
+        preview = ' ' + parts.join(', ');
+      }
+    }
+    return '<div class="tree-node">' +
+      '<div class="tree-line" style="padding-left:' + indent + 'px" data-toggle="' + uid + '">' +
+      '<span class="toggle">' + (open ? '&#9660;' : '&#9654;') + '</span>' +
+      '<span class="tv-key">' + esc(key) + '</span><span class="tv-colon">:</span> ' +
+      '<span class="tv-bracket">' + (Array.isArray(value) ? '[' : '{') + '</span>' +
+      '<span class="tv-ellipsis">' + preview + '</span>' +
+      '<span class="tv-bracket">' + (Array.isArray(value) ? ']' : '}') + '</span>' +
+      '<span class="tv-type">' + typeName + '</span></div>' +
+      '<div class="tree-children' + (open ? '' : ' collapsed') + '" id="' + uid + '">' +
+      contentFn() + '</div></div>';
+  }
+}
+
+let esc = str => String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Override renderCollapsible's counter reset
+renderCollapsible.counter = 0;
+
+// ========================================================================
+// SECTION 5: Application Controller
+// ========================================================================
+
+class FormatLab {
+  constructor() {
+    this.editor = document.getElementById('editor');
+    this.highlightLayer = document.getElementById('highlightLayer');
+    this.highlightCode = document.getElementById('highlightCode');
+    this.lineNumbers = document.getElementById('lineNumbers');
+    this.treeContent = document.getElementById('treeContent');
+    this.formatSelect = document.getElementById('formatSelect');
+    this.statusFormat = document.getElementById('statusFormat');
+    this.statusLines = document.getElementById('statusLines');
+    this.statusSize = document.getElementById('statusSize');
+    this.statusError = document.getElementById('statusError');
+    this.searchInput = document.getElementById('searchInput');
+    this.searchCount = document.getElementById('searchCount');
+    this.currentFormat = 'json';
+    this.currentData = null;
+    this.parseError = null;
+    this.searchMatches = [];
+    this.currentMatchIdx = -1;
+    this.debounceTimer = null;
+    this.resizeActive = false;
+    this.init();
+  }
+
+  init() {
+    this.bindEvents();
+    this.loadSampleData();
+  }
+
+  bindEvents() {
+    this.editor.addEventListener('input', () => {
+      clearTimeout(this.debounceTimer);
+      this.debounceTimer = setTimeout(() => this.processEditor(), 250);
+      this.updateLineNumbers();
+    });
+    this.editor.addEventListener('scroll', () => {
+      this.highlightLayer.scrollTop = this.editor.scrollTop;
+      this.highlightLayer.scrollLeft = this.editor.scrollLeft;
+      this.lineNumbers.scrollTop = this.editor.scrollTop;
+    });
+    this.formatSelect.addEventListener('change', () => {
+      this.currentFormat = this.formatSelect.value;
+      this.statusFormat.textContent = this.currentFormat.toUpperCase();
+      this.processEditor();
+    });
+    document.getElementById('btnBeautify').addEventListener('click', () => this.beautify());
+    document.getElementById('btnCompress').addEventListener('click', () => this.compress());
+    document.getElementById('btnToJson').addEventListener('click', () => this.convertTo('json'));
+    document.getElementById('btnToYaml').addEventListener('click', () => this.convertTo('yaml'));
+    document.getElementById('btnToToml').addEventListener('click', () => this.convertTo('toml'));
+    document.getElementById('btnToCsv').addEventListener('click', () => this.convertTo('csv'));
+    document.getElementById('btnToTsv').addEventListener('click', () => this.convertTo('tsv'));
+    document.getElementById('btnToSql').addEventListener('click', () => this.convertTo('sql'));
+    document.getElementById('btnValidate').addEventListener('click', () => this.validate());
+    document.getElementById('btnExport').addEventListener('click', () => this.exportFile());
+    document.getElementById('btnExpandAll').addEventListener('click', () => this.toggleAllTree(true));
+    document.getElementById('btnCollapseAll').addEventListener('click', () => this.toggleAllTree(false));
+    this.searchInput.addEventListener('input', () => this.doSearch());
+    document.getElementById('searchPrev').addEventListener('click', () => this.searchNavigate(-1));
+    document.getElementById('searchNext').addEventListener('click', () => this.searchNavigate(1));
+    this.editor.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); this.beautify(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f') { e.preventDefault(); this.searchInput.focus(); this.searchInput.select(); }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); this.processEditor(); }
+    });
+    this.searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); this.searchNavigate(e.shiftKey ? -1 : 1); }
+      if (e.key === 'Escape') { this.searchInput.blur(); this.clearSearch(); }
+    });
+    const handle = document.getElementById('resizeHandle');
+    handle.addEventListener('mousedown', (e) => {
+      this.resizeActive = true; handle.classList.add('active');
+      document.body.style.cursor = 'col-resize';
+      document.body.style.userSelect = 'none';
+    });
+    document.addEventListener('mousemove', (e) => {
+      if (!this.resizeActive) return;
+      const treePanel = document.getElementById('treePanel');
+      const mainRect = document.getElementById('mainContent').getBoundingClientRect();
+      let w = mainRect.right - e.clientX;
+      w = Math.max(200, Math.min(800, w));
+      treePanel.style.width = w + 'px';
+    });
+    document.addEventListener('mouseup', () => {
+      if (this.resizeActive) {
+        this.resizeActive = false;
+        document.getElementById('resizeHandle').classList.remove('active');
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      }
+    });
+    this.treeContent.addEventListener('click', (e) => {
+      const toggle = e.target.closest('.toggle');
+      if (toggle) {
+        const line = toggle.closest('.tree-line');
+        if (line) {
+          const uid = line.dataset.toggle;
+          if (uid) {
+            const children = document.getElementById(uid);
+            if (children) {
+              const collapsed = children.classList.contains('collapsed');
+              children.classList.toggle('collapsed');
+              toggle.innerHTML = collapsed ? '&#9660;' : '&#9654;';
+            }
+          }
+        }
+        return;
+      }
+      const hint = e.target.closest('.copy-hint');
+      if (hint) {
+        const val = hint.dataset.copy;
+        if (val !== undefined) {
+          navigator.clipboard.writeText(val).then(() => this.showToast('Copied')).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = val;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            this.showToast('Copied');
+          });
+        }
+      }
+    });
+  }
+
+  loadSampleData() {
+    this.editor.value = JSON.stringify({
+      name: 'FormatLab',
+      version: '1.0.0',
+      description: 'JSON/YAML/TOML Structured Data Editor',
+      features: ['Multi-format', 'Tree View', 'Format', 'Convert', 'Search'],
+      settings: { theme: 'dark', fontSize: 14, wordWrap: false, autoValidate: true },
+      contributors: []
+    }, null, 2);
+    this.processEditor();
+  }
+
+  processEditor() {
+    const text = this.editor.value;
+    this.parseError = null;
+    this.currentData = null;
+    if (!text.trim()) {
+      this.updateStatus(text);
+      this.updateTreeView(null);
+      this.updateHighlight(text);
+      return;
+    }
+    try {
+      const result = this.parseData(text, this.currentFormat);
+      if (result.errors && result.errors.length > 0) {
+        this.parseError = result.errors[0];
+        this.currentData = result.data;
+        this.updateStatus(text, result.errors[0]);
+      } else {
+        this.currentData = result.data;
+        this.updateStatus(text);
+      }
+      this.updateTreeView(this.currentData);
+    } catch (e) {
+      this.parseError = { line: 0, message: e.message };
+      this.updateStatus(text, this.parseError);
+      this.updateTreeView(null);
+    }
+    this.updateHighlight(text);
+    this.updateLineNumbers();
+  }
+
+  parseData(text, format) {
+    switch (format) {
+      case 'json':
+        try { return { data: JSON.parse(text), errors: [] }; }
+        catch (e) {
+          const m = e.message.match(/position\s+(\d+)/i);
+          let line = 0;
+          if (m) line = text.substring(0, parseInt(m[1])).split('\n').length;
+          return { data: null, errors: [{ line, message: e.message }] };
+        }
+      case 'yaml':
+        if (typeof jsyaml !== 'undefined' && window.__yamlLoaded) {
+          try { return { data: jsyaml.load(text) || null, errors: [] }; }
+          catch (e) { return { data: null, errors: [{ line: e.mark ? e.mark.line + 1 : 0, message: e.message }] }; }
+        } else { return new YAMLFallbackParser(text).parse(); }
+      case 'toml':
+        return new TOMLParser(text).parse();
+      case 'csv': return this.parseCSV(text, ',');
+      case 'tsv': return this.parseCSV(text, '	');
+      case 'sql': return this.parseSQL(text);
+      default: throw new Error('Unsupported format');
+    }
+  }
+
+  parseCSV(text, delimiter) {
+    const lines = text.trim().split(chr(92)+'n');
+    if (lines.length < 2) return { data: [], errors: [{ line: 0, message: "Need header + at least 1 data row" }] };
+    const headers = lines[0].split(delimiter).map(h => h.trim().replace(/^"|"$/g, ''));
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      const cells = lines[i].split(delimiter).map(c => c.trim().replace(/^"|"$/g, ''));
+      const row = {};
+      headers.forEach((h, j) => { row[h] = cells[j] || ''; });
+      rows.push(row);
+    }
+    return { data: rows, errors: [] };
+  }
+
+  parseSQL(text) {
+    const rows = [];
+    const re = /INSERT\s+INTO\s+\S+\s*\(([^)]+)\)\s*VALUES\s*\(([^)]+)\)/gi;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+      const cols = m[1].split(',').map(c => c.trim());
+      const vals = m[2].split(',').map(v => v.trim().replace(/^'|"|'$|"$/g, ''));
+      const row = {};
+      cols.forEach((c, i) => { row[c] = vals[i] || ''; });
+      rows.push(row);
+    }
+    return { data: rows, errors: rows.length === 0 ? [{ line: 0, message: "No SQL INSERT statements found" }] : [] };
+  }
+
+  stringifyCSV(data) {
+    if (!Array.isArray(data) || data.length === 0) return '';
+    const headers = Object.keys(data[0]);
+    const lines = [headers.join(',')];
+    for (const row of data) {
+      lines.push(headers.map(h => {
+        const v = String(row[h] || '');
+        return v.includes(',') || v.includes(chr(34)) ? chr(34) + v.replace(/"""/g, chr(34)+chr(34)) + chr(34) : v;
+      }).join(','));
+    }
+    return lines.join(chr(92)+'n') + chr(92)+'n';
+  }
+
+  stringifyTSV(data) {
+    if (!Array.isArray(data) || data.length === 0) return '';
+    const headers = Object.keys(data[0]);
+    const lines = [headers.join(chr(92)+'t')];
+    for (const row of data) lines.push(headers.map(h => String(row[h] || '')).join(chr(92)+'t'));
+    return lines.join(chr(92)+'n') + chr(92)+'n';
+  }
+
+  stringifySQL(data, tableName) {
+    if (!Array.isArray(data) || data.length === 0) return '';
+    tableName = tableName || chr(39)+'table_name'+chr(39);
+    const headers = Object.keys(data[0]);
+    const lines = [];
+    for (const row of data) {
+      const vals = headers.map(h => chr(39) + String(row[h] || '').replace(/'/g, chr(39)+chr(39)) + chr(39)).join(', ');
+      lines.push('INSERT INTO ' + tableName + ' (' + headers.join(', ') + ') VALUES (' + vals + ');');
+    }
+    return lines.join(chr(92)+'n') + chr(92)+'n';
+  }
+
+  updateStatus(text, error) {
+    const lines = text.split('\n');
+    const size = new Blob([text]).size;
+    this.statusLines.textContent = lines.length + ' lines';
+    this.statusSize.textContent = size >= 1024 ? (size / 1024).toFixed(1) + ' KB' : size + ' B';
+    this.statusFormat.textContent = this.currentFormat.toUpperCase();
+    if (error) {
+      this.statusError.textContent = (error.line > 0 ? 'Line ' + error.line + ': ' : '') + error.message;
+      this.statusError.className = 'has-error';
+    } else {
+      this.statusError.textContent = this.currentData !== null ? 'Valid' : '';
+      this.statusError.className = '';
+    }
+  }
+
+  updateTreeView(data) { this.treeContent.innerHTML = renderTreeView(data); }
+
+  updateHighlight(text) {
+    if (!text) { this.highlightCode.innerHTML = ''; return; }
+    let fn = highlightJSON;
+    if (this.currentFormat === 'yaml') fn = highlightYAML;
+    else if (this.currentFormat === 'toml') fn = highlightTOML;
+    this.highlightCode.innerHTML = fn(text, this.searchMatches, this.currentMatchIdx) || esc(text);
+  }
+
+  updateLineNumbers() {
+    const count = this.editor.value.split('\n').length;
+    const errLine = this.parseError ? this.parseError.line : -1;
+    let h = '';
+    for (let i = 1; i <= count; i++) h += '<span class="ln' + (i === errLine ? ' error' : '') + '">' + i + '</span>';
+    this.lineNumbers.innerHTML = h;
+  }
+
+  beautify() {
+    const text = this.editor.value.trim();
+    if (!text) { this.showToast('No data to format'); return; }
+    try {
+      const r = this.parseData(text, this.currentFormat);
+      if (r.errors.length > 0 && !r.data) { this.showToast('Cannot format: syntax error'); return; }
+      if (r.data === null || r.data === undefined) { this.showToast('No data to format'); return; }
+      let out;
+      switch (this.currentFormat) {
+        case 'json': out = JSON.stringify(r.data, null, 2) + '\n'; break;
+        case 'yaml':
+          out = typeof jsyaml !== 'undefined' && window.__yamlLoaded
+            ? jsyaml.dump(r.data, { indent: 2, lineWidth: 120, noRefs: true, sortKeys: false })
+            : stringifyYAML(r.data);
+          break;
+        case 'toml': out = stringifyTOML(r.data); break;
+        case 'csv': out = this.stringifyCSV(r.data); break;
+        case 'tsv': out = this.stringifyTSV(r.data); break;
+        case 'sql': out = this.stringifySQL(r.data); break;
+      }
+      this.editor.value = out;
+      this.processEditor();
+      this.showToast('Formatted');
+    } catch (e) { this.showToast('Format error: ' + e.message); }
+  }
+
+  compress() {
+    const text = this.editor.value.trim();
+    if (!text) { this.showToast('No data to compress'); return; }
+    try {
+      const r = this.parseData(text, this.currentFormat);
+      if (r.errors.length > 0 && !r.data) { this.showToast('Cannot compress: syntax error'); return; }
+      if (r.data === null || r.data === undefined) { this.showToast('No data to compress'); return; }
+      let out;
+      switch (this.currentFormat) {
+        case 'json': out = JSON.stringify(r.data); break;
+        case 'yaml':
+          out = typeof jsyaml !== 'undefined' && window.__yamlLoaded
+            ? jsyaml.dump(r.data, { indent: 2, flowLevel: 99, noRefs: true, sortKeys: false })
+            : stringifyYAML(r.data).trim();
+          break;
+        case 'toml': out = stringifyTOML(r.data); break;
+        case 'csv': out = this.stringifyCSV(r.data); break;
+        case 'tsv': out = this.stringifyTSV(r.data); break;
+        case 'sql': out = this.stringifySQL(r.data); break;
+      }
+      this.editor.value = out;
+      this.processEditor();
+      this.showToast('Compressed');
+    } catch (e) { this.showToast('Compress error: ' + e.message); }
+  }
+
+  convertTo(targetFormat) {
+    if (targetFormat === this.currentFormat) { this.showToast('Already ' + targetFormat.toUpperCase()); return; }
+    const text = this.editor.value.trim();
+    if (!text) { this.showToast('No data to convert'); return; }
+    try {
+      const r = this.parseData(text, this.currentFormat);
+      if (r.errors.length > 0 && !r.data) { this.showToast('Cannot convert: syntax error'); return; }
+      if (r.data === null || r.data === undefined) { this.showToast('No data to convert'); return; }
+      let out;
+      switch (targetFormat) {
+        case 'json': out = JSON.stringify(r.data, null, 2) + '\n'; break;
+        case 'yaml':
+          out = typeof jsyaml !== 'undefined' && window.__yamlLoaded
+            ? jsyaml.dump(r.data, { indent: 2, lineWidth: 120, noRefs: true, sortKeys: false })
+            : stringifyYAML(r.data);
+          break;
+        case 'toml': out = stringifyTOML(r.data); break;
+        case 'csv': out = this.stringifyCSV(r.data); break;
+        case 'tsv': out = this.stringifyTSV(r.data); break;
+        case 'sql': out = this.stringifySQL(r.data); break;
+      }
+      this.currentFormat = targetFormat;
+      this.formatSelect.value = targetFormat;
+      this.statusFormat.textContent = targetFormat.toUpperCase();
+      this.editor.value = out;
+      this.processEditor();
+      this.showToast('Converted to ' + targetFormat.toUpperCase());
+    } catch (e) { this.showToast('Conversion error: ' + e.message); }
+  }
+
+  validate() {
+    this.processEditor();
+    if (this.parseError) {
+      this.showToast('Invalid' + (this.parseError.line > 0 ? ' at line ' + this.parseError.line : '') + ': ' + this.parseError.message);
+    } else if (this.currentData !== null) {
+      this.showToast('Valid ' + this.currentFormat.toUpperCase());
+    } else {
+      this.showToast('No data to validate');
+    }
+  }
+
+  doSearch() {
+    const query = this.searchInput.value;
+    if (!query) { this.clearSearch(); return; }
+    const text = this.editor.value;
+    const lt = text.toLowerCase(), lq = query.toLowerCase();
+    this.searchMatches = [];
+    let pos = 0;
+    while (pos < text.length) {
+      const idx = lt.indexOf(lq, pos);
+      if (idx === -1) break;
+      this.searchMatches.push({ start: idx, end: idx + query.length });
+      pos = idx + 1;
+    }
+    this.currentMatchIdx = this.searchMatches.length > 0 ? 0 : -1;
+    this.updateSearchUI();
+    this.updateHighlight(this.editor.value);
+  }
+
+  clearSearch() {
+    this.searchMatches = [];
+    this.currentMatchIdx = -1;
+    this.searchCount.textContent = '0/0';
+    this.updateHighlight(this.editor.value);
+  }
+
+  searchNavigate(dir) {
+    if (this.searchMatches.length === 0) return;
+    this.currentMatchIdx = (this.currentMatchIdx + dir + this.searchMatches.length) % this.searchMatches.length;
+    this.updateSearchUI();
+    this.updateHighlight(this.editor.value);
+    const match = this.searchMatches[this.currentMatchIdx];
+    if (match) {
+      const lineNum = this.editor.value.substring(0, match.start).split('\n').length;
+      const lineH = parseFloat(getComputedStyle(this.editor).lineHeight);
+      this.editor.scrollTop = Math.max(0, (lineNum - 1) * parseFloat(getComputedStyle(this.editor).fontSize) * 1.5 - 100);
+      this.editor.focus();
+      this.editor.setSelectionRange(match.start, match.end);
+    }
+  }
+
+  updateSearchUI() {
+    const total = this.searchMatches.length;
+    this.searchCount.textContent = (total > 0 ? this.currentMatchIdx + 1 : 0) + '/' + total;
+  }
+
+  exportFile() {
+    const text = this.editor.value;
+    if (!text.trim()) { this.showToast('Nothing to export'); return; }
+    const extMap = { json: 'json', yaml: 'yaml', toml: 'toml' };
+    const mimeMap = { json: 'application/json', yaml: 'text/yaml', toml: 'text/toml' };
+    const ext = extMap[this.currentFormat] || 'txt';
+    const mime = mimeMap[this.currentFormat] || 'text/plain';
+    const blob = new Blob([text], { type: mime + ';charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'data.' + ext;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    this.showToast('Downloaded as data.' + ext);
+  }
+
+  toggleAllTree(expand) {
+    document.querySelectorAll('.tree-children').forEach(el => el.classList.toggle('collapsed', !expand));
+    document.querySelectorAll('.toggle').forEach(el => el.innerHTML = expand ? '&#9660;' : '&#9654;');
+  }
+
+  showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(this._tt);
+    this._tt = setTimeout(() => t.classList.remove('show'), 2000);
+  }
+}
+
+// ========================================================================
+// SECTION 6: Bootstrap
+// ========================================================================
+
+document.addEventListener('DOMContentLoaded', () => { window.app = new FormatLab(); });
+</script>
+</body>
+</html>

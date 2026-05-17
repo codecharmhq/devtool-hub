@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free semantic diff checker — compare text with word, character, and sentence-level diff. Side-by-side view, similarity %, export to HTML/Markdown.">
+<title>Semantic Diff Checker — Word, Character & Sentence Compare</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236; --border: #1e3a5f;
+  --text: #e2e8f0; --text2: #94a3b8; --accent: #8b5cf6;
+  --accent-dim: rgba(139, 92, 246, 0.12); --accent-light: #a78bfa;
+  --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px; --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+  --diff-add: rgba(34,197,94,0.15); --diff-del: rgba(239,68,68,0.15); --diff-mod: rgba(245,158,11,0.15);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:1100px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:32px 20px 20px}
+header h1{font-size:26px;font-weight:700;color:var(--accent);margin-bottom:6px}
+header p{color:var(--text2);font-size:15px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.input-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.field-row{margin-bottom:10px}
+.field-row label{display:block;font-size:11px;color:var(--text2);margin-bottom:3px;text-transform:uppercase;letter-spacing:.5px}
+.field-row textarea{width:100%;height:140px;padding:12px;background:var(--bg);border:2px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:var(--mono);outline:none;resize:vertical;line-height:1.5}
+.field-row textarea:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.stats-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.stat-chip{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 16px;font-size:12px}
+.stat-chip .val{font-size:18px;font-weight:700;font-family:var(--mono)}
+.stat-chip .lbl{font-size:10px;color:var(--text2)}
+.diff-line{display:flex;font-family:var(--mono);font-size:12px;line-height:1.7;min-height:22px;padding:0 8px}
+.diff-line .ln{width:30px;text-align:right;padding-right:8px;color:var(--text2);user-select:none;flex-shrink:0}
+.diff-line .text{flex:1;white-space:pre-wrap;word-break:break-all;padding:0 8px}
+.diff-line.add .text{background:var(--diff-add);color:var(--green)}
+.diff-line.del .text{background:var(--diff-del);color:var(--red)}
+.diff-line.mod .text{background:var(--diff-mod);color:var(--orange)}
+.diff-line.ctx .text{color:var(--text2)}
+.diff-col{max-height:500px;overflow:auto;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm)}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:24px;color:var(--text2);font-size:13px;border-top:1px solid var(--border);margin-top:32px}
+@media(max-width:700px){.input-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Semantic Diff Checker</h1>
+  <p>Compare text at word, character, line & sentence level — similarity %, change stats, export diff</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="input-grid">
+      <div class="field-row"><label>Original Text</label><textarea id="textA" placeholder="Enter the original text..."></textarea></div>
+      <div class="field-row"><label>Modified Text</label><textarea id="textB" placeholder="Enter the modified text..."></textarea></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      <button class="btn btn-primary" id="compareBtn">Compare</button>
+      <select id="diffMode" style="background:var(--bg);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 12px;font-size:12px;font-family:var(--font)">
+        <option value="word">Word Level</option><option value="char">Character Level</option>
+        <option value="line">Line Level</option><option value="sentence">Sentence Level</option>
+      </select>
+      <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);cursor:pointer">
+        <input type="checkbox" id="ignoreCase"> Ignore Case
+      </label>
+      <label style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--text2);cursor:pointer">
+        <input type="checkbox" id="ignoreWS"> Ignore Whitespace
+      </label>
+      <button class="btn btn-outline btn-sm" id="sampleBtn">Sample</button>
+      <button class="btn btn-outline btn-sm" id="exportHtmlBtn">Export HTML</button>
+    </div>
+  </div>
+
+  <div id="resultSection" style="display:none">
+    <div class="stats-row" id="statsRow"></div>
+    <div class="card" style="padding:12px">
+      <div class="diff-col" id="diffOutput"></div>
+    </div>
+  </div>
+</div>
+<footer>Semantic Diff Checker &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+function toast(msg, type = 'success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--surface)';
+  t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2000);
+}
+
+function tokenize(text, mode, ignoreCase, ignoreWS) {
+  let t = text;
+  if (ignoreCase) t = t.toLowerCase();
+  if (ignoreWS) t = t.replace(/\s+/g, ' ').trim();
+  if (mode === 'word') return t.split(/(\s+|\b)/).filter(x => x !== '');
+  if (mode === 'char') return t.split('');
+  if (mode === 'line') return t.split('\n');
+  if (mode === 'sentence') return t.split(/(?<=[.!?])\s+/);
+  return [t];
+}
+
+function computeDiff(orig, mod) {
+  const m = orig.length, n = mod.length;
+  const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (orig[i - 1] === mod[j - 1]) dp[i][j] = dp[i - 1][j - 1] + 1;
+      else dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+    }
+  }
+
+  const result = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && orig[i - 1] === mod[j - 1]) {
+      result.unshift({ type: 'same', val: orig[i - 1] });
+      i--; j--;
+    } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+      result.unshift({ type: 'add', val: mod[j - 1] });
+      j--;
+    } else {
+      result.unshift({ type: 'del', val: orig[i - 1] });
+      i--;
+    }
+  }
+  return result;
+}
+
+function groupDiff(tokens) {
+  const groups = [];
+  let current = null;
+  tokens.forEach(t => {
+    if (current && current.type === t.type) {
+      current.val += (t.type === 'same' || typeof t.val !== 'string') ? '' : t.val;
+      // But for non-same, concatenate
+      if (t.type === 'add' || t.type === 'del') {
+        current.val += t.val;
+      } else {
+        current.val += t.val;
+      }
+    } else if (current) {
+      groups.push(current);
+      current = { type: t.type, val: t.val };
+    } else {
+      current = { type: t.type, val: t.val };
+    }
+  });
+  if (current) groups.push(current);
+  return groups;
+}
+
+$('compareBtn').addEventListener('click', () => {
+  const textA = $('textA').value;
+  const textB = $('textB').value;
+  if (!textA && !textB) { toast('Enter text to compare', 'error'); return; }
+
+  const mode = $('diffMode').value;
+  const ignoreCase = $('ignoreCase').checked;
+  const ignoreWS = $('ignoreWS').checked;
+
+  const tokensA = tokenize(textA, mode, ignoreCase, ignoreWS);
+  const tokensB = tokenize(textB, mode, ignoreCase, ignoreWS);
+  const diff = computeDiff(tokensA, tokensB);
+
+  const adds = diff.filter(d => d.type === 'add').length;
+  const dels = diff.filter(d => d.type === 'del').length;
+  const same = diff.filter(d => d.type === 'same').length;
+  const total = diff.length;
+  const similarity = total > 0 ? Math.round(same / total * 100) : 100;
+
+  $('statsRow').innerHTML = `
+    <div class="stat-chip"><div class="val" style="color:var(--accent)">${similarity}%</div><div class="lbl">Similarity</div></div>
+    <div class="stat-chip"><div class="val" style="color:var(--green)">+${adds}</div><div class="lbl">Added</div></div>
+    <div class="stat-chip"><div class="val" style="color:var(--red)">-${dels}</div><div class="lbl">Removed</div></div>
+    <div class="stat-chip"><div class="val">${total}</div><div class="lbl">Total Tokens</div></div>
+  `;
+
+  // Render unified diff
+  let html = '';
+  let lineNum = 0;
+  diff.forEach(d => {
+    const cls = d.type === 'add' ? 'add' : d.type === 'del' ? 'del' : 'ctx';
+    const prefix = d.type === 'add' ? '+' : d.type === 'del' ? '-' : ' ';
+    const escaped = d.val.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    html += `<div class="diff-line ${cls}"><span class="ln">${d.type !== 'add' ? ++lineNum : ''}</span><span class="text">${prefix} ${escaped || ' '}</span></div>`;
+  });
+
+  $('diffOutput').innerHTML = html;
+  $('resultSection').style.display = 'block';
+});
+
+$('sampleBtn').addEventListener('click', () => {
+  $('textA').value = `The quick brown fox jumps over the lazy dog.\nThis is a sample paragraph to demonstrate text comparison.\nIt shows how differences are highlighted between two texts.`;
+  $('textB').value = `The speedy brown fox leaps over the sleepy dog.\nThis is a modified paragraph for demonstrating text diff.\nIt highlights how changes appear when you compare two versions.`;
+  toast('Sample loaded');
+});
+
+$('exportHtmlBtn').addEventListener('click', () => {
+  const output = $('diffOutput').innerHTML;
+  if (!output.trim()) { toast('Compare texts first', 'error'); return; }
+  const html = `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Diff Report</title>
+  <style>body{background:#0a0e17;color:#e2e8f0;font-family:monospace;padding:20px}
+  .diff-line{display:flex;line-height:1.7}.ln{width:30px;color:#94a3b8;text-align:right;padding-right:8px}
+  .add .text{background:rgba(34,197,94,.15);color:#22c55e}
+  .del .text{background:rgba(239,68,68,.15);color:#ef4444}
+  .ctx .text{color:#94a3b8}</style></head><body>${output}</body></html>`;
+  const blob = new Blob([html], { type: 'text/html' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = 'diff-report.html';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('Exported diff-report.html');
+});
+</script>
+</body>
+</html>

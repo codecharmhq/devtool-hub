@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meme Generator</title>
+<style>
+  :root {
+    --bg: #0a0e17;
+    --surface: #111827;
+    --card: #1a2236;
+    --border: #1e3a5f;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --accent: #f59e0b;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 20px; flex: 1; width: 100%; }
+  h1 { font-size: 2rem; font-weight: 800; margin-bottom: 8px; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .subtitle { color: var(--text2); font-size: 0.95rem; margin-bottom: 24px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text2);
+    margin-bottom: 16px;
+  }
+
+  /* Canvas area */
+  .canvas-wrap {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  #memeCanvas {
+    width: 100%;
+    max-width: 500px;
+    aspect-ratio: 1;
+    background: #1a1a2e;
+    border-radius: 8px;
+    border: 2px dashed var(--border);
+    display: block;
+    cursor: pointer;
+  }
+  #memeCanvas.has-image { border-style: solid; }
+
+  /* Drop zone overlay */
+  .drop-zone {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(10,14,23,0.85);
+    border-radius: 8px;
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .drop-zone.active {
+    opacity: 1;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .drop-zone svg { width: 48px; height: 48px; color: var(--accent); margin-bottom: 12px; }
+  .drop-zone p { color: var(--text2); font-size: 0.95rem; }
+  .drop-zone .small { font-size: 0.8rem; color: var(--text2); margin-top: 4px; }
+
+  /* Controls */
+  .control-group { margin-bottom: 16px; }
+  .control-group:last-child { margin-bottom: 0; }
+  .control-group label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 6px;
+  }
+  .control-row { display: flex; gap: 8px; align-items: center; }
+  input[type="text"], select {
+    width: 100%;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: 0.95rem;
+    outline: none;
+    transition: border 0.2s;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  select { cursor: pointer; }
+  input[type="color"] {
+    width: 40px;
+    height: 40px;
+    padding: 2px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    cursor: pointer;
+  }
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+  .range-value {
+    min-width: 36px;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .inline-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .inline-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:active { transform: scale(0.96); }
+  .btn-primary { background: var(--accent); color: #0a0e17; }
+  .btn-primary:hover { filter: brightness(1.1); }
+  .btn-secondary { background: var(--border); color: var(--text); }
+  .btn-secondary:hover { filter: brightness(1.2); }
+  .btn-danger { background: #dc2626; color: white; }
+  .btn-danger:hover { filter: brightness(1.1); }
+
+  /* Alignment buttons */
+  .align-group {
+    display: flex;
+    gap: 4px;
+  }
+  .align-btn {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--text2);
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .align-btn.active {
+    background: var(--accent);
+    color: #0a0e17;
+    border-color: var(--accent);
+  }
+  .align-btn:hover:not(.active) { border-color: var(--text2); }
+
+  /* Footer */
+  footer {
+    text-align: center;
+    padding: 20px;
+    color: var(--text2);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+    margin-top: 40px;
+  }
+
+  /* Toast */
+  .toast-container {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .toast {
+    padding: 12px 20px;
+    border-radius: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-size: 0.9rem;
+    animation: toastIn 0.3s ease-out;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+  .toast.removing { animation: toastOut 0.25s ease-in forwards; }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes toastOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(20px); } }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+
+  /* Upload button inside drop zone */
+  .upload-btn {
+    display: inline-block;
+    padding: 10px 24px;
+    background: var(--accent);
+    color: #0a0e17;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: filter 0.2s;
+    margin-top: 12px;
+  }
+  .upload-btn:hover { filter: brightness(1.1); }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Meme <span>Generator</span></h1>
+  <p class="subtitle">Upload an image, add text, create your meme</p>
+
+  <div class="grid">
+    <!-- Canvas preview -->
+    <div class="card">
+      <div class="card-title">Preview</div>
+      <div class="canvas-wrap">
+        <canvas id="memeCanvas" width="500" height="500"></canvas>
+        <div class="drop-zone" id="dropZone">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+          <p>Drop an image here</p>
+          <p class="small">or click to browse</p>
+          <button class="upload-btn" id="browseBtn">Choose Image</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="card">
+      <div class="card-title">Text Controls</div>
+
+      <div class="control-group">
+        <label for="topText">Top Text</label>
+        <input type="text" id="topText" placeholder="TOP TEXT" maxlength="200">
+      </div>
+
+      <div class="control-group">
+        <label for="bottomText">Bottom Text</label>
+        <input type="text" id="bottomText" placeholder="BOTTOM TEXT" maxlength="200">
+      </div>
+
+      <div class="control-group">
+        <label for="fontSelect">Font</label>
+        <select id="fontSelect">
+          <option value="Impact">Impact</option>
+          <option value="Arial Black">Arial Black</option>
+          <option value="Comic Sans MS">Comic Sans MS</option>
+          <option value="Courier New">Courier New</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="fontSize">Font Size <span class="range-value" id="fontSizeVal">48</span></label>
+        <div class="control-row">
+          <input type="range" id="fontSize" min="20" max="120" value="48">
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="strokeWidth">Stroke Width <span class="range-value" id="strokeWidthVal">3</span></label>
+        <div class="control-row">
+          <input type="range" id="strokeWidth" min="1" max="10" value="3">
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Colors</label>
+        <div class="control-row" style="gap: 16px;">
+          <div class="inline-label">
+            <span style="font-size:0.8rem;color:var(--text2)">Text</span>
+            <input type="color" id="textColor" value="#ffffff">
+          </div>
+          <div class="inline-label">
+            <span style="font-size:0.8rem;color:var(--text2)">Stroke</span>
+            <input type="color" id="strokeColor" value="#000000">
+          </div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label>Alignment</label>
+        <div class="align-group" id="alignGroup">
+          <button class="align-btn" data-align="left">Left</button>
+          <button class="align-btn active" data-align="center">Center</button>
+          <button class="align-btn" data-align="right">Right</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="inline-label">
+          <input type="checkbox" id="allCaps" checked>
+          <label for="allCaps" style="margin-bottom:0;text-transform:none;letter-spacing:0;">All Caps</label>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-primary" id="downloadBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v13.5m0 0l-4.5-4.5m4.5 4.5l4.5-4.5M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5"/></svg>
+          Download PNG
+        </button>
+        <button class="btn btn-danger" id="resetBtn">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+          Reset
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<footer>Meme Generator &copy; 2026 &mdash; $4 lifetime &middot; No subscription</footer>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const canvas = document.getElementById('memeCanvas');
+  const ctx = canvas.getContext('2d');
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.createElement('input');
+  fileInput.type = 'file';
+  fileInput.accept = 'image/*';
+
+  let image = null;
+
+  // Controls
+  const topText = document.getElementById('topText');
+  const bottomText = document.getElementById('bottomText');
+  const fontSelect = document.getElementById('fontSelect');
+  const fontSize = document.getElementById('fontSize');
+  const fontSizeVal = document.getElementById('fontSizeVal');
+  const strokeWidth = document.getElementById('strokeWidth');
+  const strokeWidthVal = document.getElementById('strokeWidthVal');
+  const textColor = document.getElementById('textColor');
+  const strokeColor = document.getElementById('strokeColor');
+  const allCaps = document.getElementById('allCaps');
+  const alignBtns = document.querySelectorAll('.align-btn');
+  const downloadBtn = document.getElementById('downloadBtn');
+  const resetBtn = document.getElementById('resetBtn');
+
+  let alignment = 'center';
+
+  // Toast system
+  function showToast(msg) {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    c.appendChild(t);
+    setTimeout(() => {
+      t.classList.add('removing');
+      setTimeout(() => t.remove(), 250);
+    }, 2000);
+  }
+
+  // Render
+  function render() {
+    ctx.clearRect(0, 0, 500, 500);
+
+    if (!image) {
+      ctx.fillStyle = '#1a1a2e';
+      ctx.fillRect(0, 0, 500, 500);
+      ctx.fillStyle = '#4a4a6e';
+      ctx.font = '18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Upload an image to start', 250, 250);
+      return;
+    }
+
+    // Draw image
+    const imgW = image.naturalWidth || image.width;
+    const imgH = image.naturalHeight || image.height;
+    const scale = Math.min(500 / imgW, 500 / imgH);
+    const w = imgW * scale;
+    const h = imgH * scale;
+    const x = (500 - w) / 2;
+    const y = (500 - h) / 2;
+    ctx.drawImage(image, x, y, w, h);
+
+    // Draw text
+    const top = topText.value;
+    const bottom = bottomText.value;
+    if (!top && !bottom) return;
+
+    const size = parseInt(fontSize.value, 10);
+    const sw = parseInt(strokeWidth.value, 10);
+    const font = fontSelect.value;
+    const tColor = textColor.value;
+    const sColor = strokeColor.value;
+
+    ctx.textAlign = alignment === 'left' ? 'left' : alignment === 'right' ? 'right' : 'center';
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = tColor;
+    ctx.strokeStyle = sColor;
+    ctx.lineWidth = sw;
+    ctx.lineJoin = 'round';
+    ctx.miterLimit = 2;
+
+    // Auto-fit text to canvas width
+    let fittedSize = size;
+    const maxWidth = 460;
+
+    function drawText(text, baseY, isTop) {
+      if (!text) return;
+      const processed = allCaps.checked ? text.toUpperCase() : text;
+
+      let testSize = fittedSize;
+      ctx.font = `900 ${testSize}px "${font}", Impact, sans-serif`;
+
+      // Measure and adjust size
+      let textW = ctx.measureText(processed).width;
+      while (textW > maxWidth && testSize > 12) {
+        testSize -= 2;
+        ctx.font = `900 ${testSize}px "${font}", Impact, sans-serif`;
+        textW = ctx.measureText(processed).width;
+      }
+
+      // Text wrapping for multi-line
+      const words = processed.split(/\s+/);
+      const lines = [];
+      let currentLine = '';
+
+      for (const word of words) {
+        const testLine = currentLine ? currentLine + ' ' + word : word;
+        const metrics = ctx.measureText(testLine);
+        if (metrics.width > maxWidth && currentLine) {
+          lines.push(currentLine);
+          currentLine = word;
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+
+      const lineHeight = testSize * 1.15;
+      const totalH = lines.length * lineHeight;
+
+      let startY = baseY;
+      if (isTop) {
+        startY = Math.max(10, baseY);
+      } else {
+        startY = 500 - 10 - totalH;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let drawX = 250;
+        if (alignment === 'left') drawX = 20;
+        else if (alignment === 'right') drawX = 480;
+
+        ctx.font = `900 ${testSize}px "${font}", Impact, sans-serif`;
+        ctx.strokeText(line, drawX, startY + i * lineHeight);
+        ctx.fillText(line, drawX, startY + i * lineHeight);
+      }
+    }
+
+    drawText(top, 15, true);
+    drawText(bottom, 0, false);
+  }
+
+  // Image loading
+  function loadImage(file) {
+    if (!file || !file.type.startsWith('image/')) {
+      showToast('Please select an image file.');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const img = new Image();
+      img.onload = function() {
+        image = img;
+        canvas.classList.add('has-image');
+        dropZone.classList.remove('active');
+        render();
+        showToast('Image loaded successfully!');
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // File input handling
+  fileInput.addEventListener('change', function() {
+    if (this.files && this.files[0]) loadImage(this.files[0]);
+  });
+
+  // Drag and drop
+  canvas.addEventListener('dragover', function(e) {
+    e.preventDefault();
+    dropZone.classList.add('active');
+  });
+  canvas.addEventListener('dragleave', function(e) {
+    e.preventDefault();
+    dropZone.classList.remove('active');
+  });
+  canvas.addEventListener('drop', function(e) {
+    e.preventDefault();
+    dropZone.classList.remove('active');
+    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+      loadImage(e.dataTransfer.files[0]);
+    }
+  });
+
+  // Click to upload
+  dropZone.addEventListener('click', function() {
+    fileInput.click();
+  });
+
+  // All controls -> render
+  topText.addEventListener('input', render);
+  bottomText.addEventListener('input', render);
+  fontSelect.addEventListener('change', render);
+  fontSize.addEventListener('input', function() {
+    fontSizeVal.textContent = this.value;
+    render();
+  });
+  strokeWidth.addEventListener('input', function() {
+    strokeWidthVal.textContent = this.value;
+    render();
+  });
+  textColor.addEventListener('input', render);
+  strokeColor.addEventListener('input', render);
+  allCaps.addEventListener('change', render);
+
+  // Alignment
+  alignBtns.forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      alignBtns.forEach(function(b) { b.classList.remove('active'); });
+      this.classList.add('active');
+      alignment = this.dataset.align;
+      render();
+    });
+  });
+
+  // Download
+  downloadBtn.addEventListener('click', function() {
+    if (!image) {
+      showToast('Please upload an image first.');
+      return;
+    }
+    render();
+    const link = document.createElement('a');
+    link.download = 'meme.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('Meme downloaded!');
+  });
+
+  // Reset
+  resetBtn.addEventListener('click', function() {
+    image = null;
+    canvas.classList.remove('has-image');
+    dropZone.classList.add('active');
+    topText.value = '';
+    bottomText.value = '';
+    fontSize.value = 48;
+    fontSizeVal.textContent = '48';
+    strokeWidth.value = 3;
+    strokeWidthVal.textContent = '3';
+    textColor.value = '#ffffff';
+    strokeColor.value = '#000000';
+    allCaps.checked = true;
+    fontSelect.value = 'Impact';
+    alignment = 'center';
+    alignBtns.forEach(function(b) { b.classList.remove('active'); });
+    alignBtns[1].classList.add('active');
+    render();
+    showToast('Reset complete');
+  });
+
+  // Initial render
+  render();
+})();
+</script>
+</body>
+</html>

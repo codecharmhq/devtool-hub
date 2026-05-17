@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meeting Cost Clock — Real-time Meeting Cost Tracker</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236;
+  --border: #1e3a5f; --text: #e2e8f0; --text2: #94a3b8;
+  --accent: #f59e0b; --accent-hover: #d97706;
+  --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'Cascadia Code','Fira Code','JetBrains Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:700px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,#f59e0b,#ef4444);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px}
+input[type="text"],input[type="number"]{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);outline:none}
+input:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{background:var(--accent-hover)}
+.btn-danger{background:var(--red);color:#fff}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cost-display{text-align:center;padding:30px}
+.cost-number{font-family:var(--mono);font-size:64px;font-weight:800;color:var(--accent);transition:color .5s}
+.cost-number.burning{color:var(--red)}
+.cost-label{font-size:14px;color:var(--text2);margin-top:4px}
+.cost-per-second{font-family:var(--mono);font-size:16px;color:var(--text2);margin-top:8px}
+.attendee-list{margin-top:12px}
+.attendee-item{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--bg);border-radius:8px;margin-bottom:6px}
+.attendee-item .name{flex:1;font-size:14px}
+.attendee-item .rate{font-family:var(--mono);font-size:13px;color:var(--accent)}
+.attendee-item .remove-btn{background:none;border:none;color:var(--text2);cursor:pointer;font-size:18px;padding:4px 8px;border-radius:4px}
+.attendee-item .remove-btn:hover{color:var(--red)}
+.insight-box{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;margin-top:12px}
+.insight-box h3{font-size:14px;color:var(--accent);margin-bottom:8px}
+.insight-item{display:flex;justify-content:space-between;padding:6px 0;font-size:13px;border-bottom:1px solid var(--border)}
+.insight-item .val{font-family:var(--mono);color:var(--text)}
+.insight-item .val.bad{color:var(--red)}
+.preset-btns{display:flex;gap:8px;flex-wrap:wrap}
+.preset-btn{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:12px;font-family:var(--font)}
+.preset-btn:hover{border-color:var(--accent);color:var(--text)}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+.emoji-fire{font-size:48px;display:inline-block;animation:burn .3s infinite alternate}
+@keyframes burn{from{transform:scale(1)}to{transform:scale(1.1)}}
+.related-tools{max-width:900px;margin:40px auto 0;padding:0 20px}
+.related-tools h2{font-size:18px;margin-bottom:16px;color:var(--text)}
+.related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.related-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-decoration:none;color:var(--text);transition:all .15s;display:flex;flex-direction:column;gap:6px}
+.related-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.related-icon{font-size:24px}
+.related-name{font-weight:600;font-size:14px}
+.related-desc{font-size:12px;color:var(--text2)}
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>💰 Meeting Cost Clock</h1>
+  <p>Watch your meeting burn money in real-time. Enter attendees & rates, start the clock.</p>
+</header>
+<div class="container">
+  <div class="card">
+    <h2>👥 Attendees</h2>
+    <div class="row">
+      <input type="text" id="attendeeName" placeholder="Name / Role" style="flex:2">
+      <input type="number" id="attendeeRate" placeholder="$/hr rate" style="flex:1" value="50">
+      <button class="btn btn-primary btn-sm" onclick="addAttendee()" style="flex:0 0 auto">+ Add</button>
+    </div>
+    <div class="preset-btns" style="margin-top:8px">
+      <span style="font-size:11px;color:var(--text2)">Quick:</span>
+      <button class="preset-btn" onclick="addPreset('dev')">👨‍💻 Dev Team</button>
+      <button class="preset-btn" onclick="addPreset('exec')">💼 Exec Meeting</button>
+      <button class="preset-btn" onclick="addPreset('allhands')">📢 All Hands</button>
+      <button class="preset-btn" onclick="addPreset('startup')">🚀 Startup</button>
+    </div>
+    <div class="attendee-list" id="attendeeList">
+      <div style="color:var(--text2);font-size:13px;text-align:center;padding:12px">Add attendees to calculate meeting cost</div>
+    </div>
+  </div>
+
+  <div class="card" style="text-align:center">
+    <div class="cost-display">
+      <div id="fireEmoji" style="display:none"><span class="emoji-fire">🔥</span></div>
+      <div class="cost-number" id="costDisplay">$0.00</div>
+      <div class="cost-label">Total burned so far</div>
+      <div class="cost-per-second" id="costPerSec">$0.00 / second</div>
+    </div>
+    <div class="row" style="justify-content:center">
+      <button class="btn btn-primary" id="startBtn" onclick="toggleClock()" style="font-size:18px;padding:12px 32px">▶ Start Meeting</button>
+      <button class="btn btn-outline" onclick="resetClock()">↺ Reset</button>
+    </div>
+  </div>
+
+  <div class="card" id="insightsCard" style="display:none">
+    <h2>📊 Cost Insights</h2>
+    <div class="insight-box">
+      <h3>What this meeting costs</h3>
+      <div class="insight-item"><span>Per minute</span><span class="val" id="insMin">$0.00</span></div>
+      <div class="insight-item"><span>15 minutes (standup)</span><span class="val" id="ins15">$0.00</span></div>
+      <div class="insight-item"><span>30 minutes (quick sync)</span><span class="val" id="ins30">$0.00</span></div>
+      <div class="insight-item"><span>1 hour (standard meeting)</span><span class="val" id="ins60">$0.00</span></div>
+      <div class="insight-item"><span>Weekly (1hr × 1 meeting)</span><span class="val" id="insWeek">$0.00</span></div>
+      <div class="insight-item"><span>Monthly</span><span class="val" id="insMonth">$0.00</span></div>
+      <div class="insight-item"><span>Yearly 💸</span><span class="val bad" id="insYear">$0.00</span></div>
+    </div>
+  </div>
+</div>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="timezone-converter.html" class="related-card">
+      <span class="related-icon">🌍</span>
+      <span class="related-name">Timezone Converter</span>
+      <span class="related-desc">Convert time across timezones</span>
+    </a>
+    <a href="stopwatch-timer.html" class="related-card">
+      <span class="related-icon">⏱️</span>
+      <span class="related-name">Stopwatch &amp; Timer</span>
+      <span class="related-desc">Precision stopwatch &amp; timer</span>
+    </a>
+    <a href="pomodoro-timer.html" class="related-card">
+      <span class="related-icon">🍅</span>
+      <span class="related-name">Pomodoro Timer</span>
+      <span class="related-desc">Pomodoro technique timer</span>
+    </a>
+    <a href="event-countdown.html" class="related-card">
+      <span class="related-icon">📅</span>
+      <span class="related-name">Event Countdown</span>
+      <span class="related-desc">Track days until events</span>
+    </a>
+  </div>
+</section>
+<footer>Meeting Cost Clock &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+let attendees=[];
+let running=false,startTime=0,totalCost=0,raf=null;
+
+function toast(msg,type='success'){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}
+
+const presets={
+  dev:[{name:'Senior Dev',rate:150},{name:'Dev 2',rate:100},{name:'Dev 3',rate:80},{name:'PM',rate:120},{name:'Designer',rate:100}],
+  exec:[{name:'CEO',rate:500},{name:'CTO',rate:400},{name:'CFO',rate:400},{name:'VP Eng',rate:300},{name:'VP Product',rate:300}],
+  allhands:[{name:'CEO',rate:400},{name:'Engineer',rate:100},{name:'Engineer',rate:100},{name:'Engineer',rate:100},{name:'Engineer',rate:100},{name:'Designer',rate:90},{name:'PM',rate:110},{name:'Marketing',rate:80},{name:'Sales',rate:90},{name:'Support',rate:60}],
+  startup:[{name:'Founder',rate:200},{name:'CTO',rate:180},{name:'Designer',rate:100},{name:'Engineer',rate:120}]
+};
+
+function addPreset(type){
+  attendees=[...presets[type]];
+  renderAttendees();updateRate();
+}
+
+function addAttendee(){
+  const name=$('attendeeName').value.trim()||'Attendee';
+  const rate=parseFloat($('attendeeRate').value)||0;
+  if(rate<=0)return toast('Enter hourly rate','error');
+  attendees.push({name,rate});
+  $('attendeeName').value='';$('attendeeRate').value='50';$('attendeeName').focus();
+  renderAttendees();updateRate();
+}
+
+function removeAttendee(i){attendees.splice(i,1);renderAttendees();updateRate()}
+
+function renderAttendees(){
+  const list=$('attendeeList');
+  if(!attendees.length){list.innerHTML='<div style="color:var(--text2);font-size:13px;text-align:center;padding:12px">Add attendees to calculate meeting cost</div>';return}
+  list.innerHTML=attendees.map((a,i)=>`<div class="attendee-item">
+    <span class="name">👤 ${esc(a.name)}</span>
+    <span class="rate">$${a.rate}/hr</span>
+    <button class="remove-btn" onclick="removeAttendee(${i})">×</button>
+  </div>`).join('');
+}
+
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+
+function getHourlyRate(){return attendees.reduce((sum,a)=>sum+a.rate,0)}
+function getSecondRate(){return getHourlyRate()/3600}
+
+function updateRate(){
+  const sr=getSecondRate();
+  $('costPerSec').textContent='$'+sr.toFixed(4)+' / second';
+  if(running)updateInsights();
+}
+
+function updateInsights(){
+  const hr=getHourlyRate();
+  $('insightsCard').style.display='block';
+  $('insMin').textContent='$'+(hr/60).toFixed(2);
+  $('ins15').textContent='$'+(hr/4).toFixed(2);
+  $('ins30').textContent='$'+(hr/2).toFixed(2);
+  $('ins60').textContent='$'+hr.toFixed(2);
+  $('insWeek').textContent='$'+hr.toFixed(2);
+  $('insMonth').textContent='$'+(hr*4).toFixed(2);
+  $('insYear').textContent='$'+(hr*52).toFixed(2);
+}
+
+function toggleClock(){
+  if(!attendees.length)return toast('Add at least one attendee','error');
+  if(running){stopClock()}else{startClock()}
+}
+
+function startClock(){
+  if(!attendees.length)return;
+  running=true;startTime=performance.now();totalCost=0;
+  $('startBtn').textContent='⏸ Stop Meeting';$('startBtn').className='btn btn-danger';
+  updateInsights();tick();
+}
+
+function stopClock(){
+  running=false;if(raf)cancelAnimationFrame(raf);
+  $('startBtn').textContent='▶ Resume';$('startBtn').className='btn btn-primary';
+  $('fireEmoji').style.display='none';$('costDisplay').classList.remove('burning');
+}
+
+function tick(){
+  if(!running)return;
+  const elapsed=(performance.now()-startTime)/1000;
+  totalCost=elapsed*getSecondRate();
+  $('costDisplay').textContent='$'+totalCost.toFixed(2);
+
+  if(totalCost>100){$('fireEmoji').style.display='block';$('costDisplay').classList.add('burning')}
+  else{$('fireEmoji').style.display='none';$('costDisplay').classList.remove('burning')}
+
+  raf=requestAnimationFrame(tick);
+}
+
+function resetClock(){
+  stopClock();totalCost=0;$('costDisplay').textContent='$0.00';
+  $('fireEmoji').style.display='none';$('costDisplay').classList.remove('burning');
+  $('startBtn').textContent='▶ Start Meeting';$('startBtn').className='btn btn-primary';
+  $('insightsCard').style.display='none';
+}
+</script>
+</body>
+</html>

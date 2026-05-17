@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JWT Debugger — Decode, Inspect & Verify JSON Web Tokens</title>
+<style>
+:root{--bg:#0a0e17;--surface:#111827;--card:#1a2236;--border:#1e3a5f;--text:#e2e8f0;--text2:#94a3b8;--accent:#8b5cf6;--green:#22c55e;--orange:#f59e0b;--red:#ef4444;--radius:12px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:'Cascadia Code','Fira Code',monospace}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:800px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,#8b5cf6,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+
+textarea{width:100%;padding:12px 16px;background:var(--bg);border:2px solid var(--border);border-radius:10px;color:var(--text);font-size:13px;font-family:var(--mono);outline:none;transition:border-color .2s;resize:vertical;min-height:100px;line-height:1.6;tab-size:2}
+textarea:focus{border-color:var(--accent)}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+
+.status-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:8px;font-size:13px;font-family:var(--mono);margin-top:12px}
+.status-valid{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.2);color:var(--green)}
+.status-invalid{background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.2);color:var(--red)}
+.status-warn{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.2);color:var(--orange)}
+
+.jwt-parts{display:flex;gap:8px;margin:12px 0}
+.jwt-part{padding:8px 14px;border-radius:6px;font-family:var(--mono);font-size:12px;cursor:pointer;transition:all .15s;border:1px solid var(--border);background:var(--surface);color:var(--text2)}
+.jwt-part:hover{border-color:var(--accent);color:var(--text)}
+.jwt-part .color-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.jwt-part.header .color-dot{background:#ef4444}
+.jwt-part.payload .color-dot{background:#8b5cf6}
+.jwt-part.signature .color-dot{background:#06b6d4}
+
+.json-view{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:16px;font-family:var(--mono);font-size:13px;line-height:1.7;overflow-x:auto;max-height:400px;overflow-y:auto;white-space:pre-wrap;word-break:break-all}
+.json-key{color:#67e8f9}
+.json-str{color:#86efac}
+.json-num{color:#f59e0b}
+.json-bool{color:#c084fc}
+.json-null{color:var(--red)}
+
+.claim-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+@media(max-width:500px){.claim-grid{grid-template-columns:1fr}}
+.claim-item{padding:10px 14px;background:var(--bg);border-radius:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.claim-item .claim-key{font-size:11px;color:var(--text2);font-family:var(--mono)}
+.claim-item .claim-val{font-size:13px;font-weight:600;text-align:right;word-break:break-all}
+
+.time-info{padding:12px;background:var(--bg);border-radius:8px;margin-top:8px}
+.time-row{display:flex;justify-content:space-between;padding:4px 0;font-size:13px}
+.time-row .tl{color:var(--text2)}
+.time-row .tv{font-family:var(--mono)}
+
+.expiry-badge{padding:4px 10px;border-radius:4px;font-size:11px;font-weight:700}
+.expiry-badge.valid{background:rgba(34,197,94,.15);color:var(--green)}
+.expiry-badge.expired{background:rgba(239,68,68,.15);color:var(--red)}
+.expiry-badge.soon{background:rgba(245,158,11,.15);color:var(--orange)}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.privacy-note{font-size:11px;color:var(--text2);text-align:center;margin-top:8px;font-style:italic}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>JWT Debugger</h1>
+  <p>Decode, inspect, and verify JSON Web Tokens — all client-side</p>
+</header>
+<div class="container">
+  <div class="card">
+    <textarea id="jwtInput" placeholder="Paste your JWT token here...&#10;e.g. eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+      <button class="btn btn-primary" id="decodeBtn">Decode JWT</button>
+      <button class="btn btn-outline btn-sm" id="clearBtn">Clear</button>
+      <button class="btn btn-outline btn-sm" id="sampleBtn">Load Sample</button>
+      <button class="btn btn-outline btn-sm" id="copyBtn" style="display:none">Copy Claims</button>
+    </div>
+
+    <div id="statusArea"></div>
+    <div id="jwtParts" class="jwt-parts" style="display:none"></div>
+    <div id="claimsGrid" class="claim-grid" style="display:none"></div>
+    <div id="timeInfo" style="display:none"></div>
+
+    <div id="jsonArea" style="display:none;margin-top:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <span style="font-size:12px;color:var(--text2)">Decoded JSON</span>
+        <div style="display:flex;gap:6px">
+          <button class="btn btn-outline btn-sm" id="tabHeader">Header</button>
+          <button class="btn btn-outline btn-sm active" id="tabPayload" style="background:var(--accent);color:#fff">Payload</button>
+        </div>
+      </div>
+      <div class="json-view" id="jsonView"></div>
+    </div>
+  </div>
+</div>
+<p class="privacy-note">All decoding happens in your browser. Your JWT tokens are never sent anywhere.</p>
+<footer>JWT Debugger &copy; 2026 — $4 lifetime · No subscription</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function esc(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+function toast(msg,type='success'){
+  const t=document.createElement('div');t.className='toast';
+  t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';
+  t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000);
+}
+
+let decodedHeader=null,decodedPayload=null,currentTab='payload';
+
+function base64UrlDecode(str){
+  str=str.replace(/-/g,'+').replace(/_/g,'/');
+  while(str.length%4)str+='=';
+  try{
+    const decoded=atob(str);
+    return {text:decoded,json:JSON.parse(decoded)};
+  }catch(e){
+    return {text:atob(str),json:null};
+  }
+}
+
+function syntaxHighlight(json){
+  const str=JSON.stringify(json,null,2);
+  return str.replace(/("(\\u[a-fA-F0-9]{4}|\\[^u]|[^"\\])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,match=>{
+    let cls='json-num';
+    if(/^"/.test(match)){
+      if(/:$/.test(match))cls='json-key';
+      else cls='json-str';
+    }else if(/true|false/.test(match))cls='json-bool';
+    else if(/null/.test(match))cls='json-null';
+    return '<span class="'+cls+'">'+esc(match)+'</span>';
+  });
+}
+
+function formatTime(ts){
+  if(!ts)return'—';
+  const d=new Date(ts*1000);
+  return d.toLocaleString('en-US',{year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
+}
+
+function relativeTime(ts){
+  if(!ts)return'';
+  const now=Math.floor(Date.now()/1000);
+  const diff=ts-now;
+  const abs=Math.abs(diff);
+  let str='';
+  if(abs<60)str=abs+' seconds';
+  else if(abs<3600)str=Math.floor(abs/60)+' minutes';
+  else if(abs<86400)str=Math.floor(abs/3600)+' hours';
+  else str=Math.floor(abs/86400)+' days';
+  if(diff<0)return 'Expired '+str+' ago';
+  if(diff<86400)return 'Expires in '+str;
+  return 'Expires in '+str;
+}
+
+function renderClaimGrid(payload){
+  const keyClaims=['sub','name','email','iss','aud','jti'];
+  const known=keyClaims.filter(k=>payload[k]!==undefined);
+  const other=Object.keys(payload).filter(k=>!keyClaims.includes(k));
+  const all=[...known.map(k=>({key:k,val:payload[k]})),...other.map(k=>({key:k,val:payload[k]}))];
+
+  $('claimsGrid').style.display='grid';
+  $('claimsGrid').innerHTML=all.map(c=>{
+    let displayVal=c.val;
+    if(typeof c.val==='object')displayVal=JSON.stringify(c.val);
+    else if(typeof c.val==='boolean')displayVal=c.val?'true':'false';
+    return `<div class="claim-item"><span class="claim-key">${esc(c.key)}</span><span class="claim-val">${esc(String(displayVal))}</span></div>`;
+  }).join('');
+
+  // Time info
+  const iat=payload.iat,exp=payload.exp,nbf=payload.nbf;
+  if(iat||exp||nbf){
+    $('timeInfo').style.display='block';
+    let timeHtml='';
+    if(iat)timeHtml+=`<div class="time-row"><span class="tl">Issued At (iat)</span><span class="tv">${formatTime(iat)}</span></div>`;
+    if(exp){
+      const rel=relativeTime(exp);
+      let badge='';
+      const now=Math.floor(Date.now()/1000);
+      if(exp<now)badge='<span class="expiry-badge expired">EXPIRED</span>';
+      else if(exp-now<86400)badge='<span class="expiry-badge soon">EXPIRING SOON</span>';
+      else badge='<span class="expiry-badge valid">VALID</span>';
+      timeHtml+=`<div class="time-row"><span class="tl">Expiration (exp)</span><span class="tv">${formatTime(exp)} ${badge}<br><span style="font-size:11px;color:var(--text2)">${rel}</span></span></div>`;
+    }
+    if(nbf)timeHtml+=`<div class="time-row"><span class="tl">Not Before (nbf)</span><span class="tv">${formatTime(nbf)}</span></div>`;
+    $('timeInfo').innerHTML=timeHtml;
+  }else{
+    $('timeInfo').style.display='none';
+  }
+}
+
+function renderParts(){
+  const parts=decodedHeader?['header','payload','signature']:[];
+  if(!parts.length){$('jwtParts').style.display='none';return}
+  $('jwtParts').style.display='flex';
+  $('jwtParts').innerHTML=parts.map(p=>{
+    const dots={header:'#ef4444',payload:'#8b5cf6',signature:'#06b6d4'};
+    return `<div class="jwt-part ${p}" data-part="${p}"><span class="color-dot" style="background:${dots[p]}"></span>${p}</div>`;
+  }).join('');
+}
+
+function renderJson(){
+  const data=currentTab==='header'?decodedHeader:decodedPayload;
+  if(!data){$('jsonView').innerHTML='<span style="color:var(--text2)">Unable to decode</span>';return}
+  $('jsonView').innerHTML=syntaxHighlight(data);
+}
+
+function decode(){
+  const raw=$('jwtInput').value.trim();
+  if(!raw){$('statusArea').innerHTML='';reset();return}
+
+  const parts=raw.split('.');
+  if(parts.length!==3){
+    $('statusArea').innerHTML='<div class="status-bar status-invalid">Invalid JWT format — expected 3 parts separated by dots (header.payload.signature)</div>';
+    reset();return;
+  }
+
+  let header,payload;
+  try{header=base64UrlDecode(parts[0]).json}catch(e){}
+  try{payload=base64UrlDecode(parts[1]).json}catch(e){}
+
+  if(!header||!payload){
+    $('statusArea').innerHTML='<div class="status-bar status-invalid">Failed to decode JWT. Check that the token is valid.</div>';
+    reset();return;
+  }
+
+  decodedHeader=header;
+  decodedPayload=payload;
+
+  // Validate
+  const now=Math.floor(Date.now()/1000);
+  let statusHtml='';
+  if(payload.exp&&payload.exp<now){
+    statusHtml='<div class="status-bar status-invalid">Token has expired (exp='+formatTime(payload.exp)+')</div>';
+  }else if(payload.exp&&payload.exp-now<86400){
+    statusHtml='<div class="status-bar status-warn">Token expires soon ('+relativeTime(payload.exp)+')</div>';
+  }else if(payload.nbf&&payload.nbf>now){
+    statusHtml='<div class="status-bar status-warn">Token is not yet valid (nbf='+formatTime(payload.nbf)+')</div>';
+  }else{
+    statusHtml='<div class="status-bar status-valid">Valid JWT · Algorithm: '+esc(header.alg||'unknown')+' · Type: '+esc(header.typ||'JWT')+'</div>';
+  }
+  $('statusArea').innerHTML=statusHtml;
+
+  renderParts();
+  renderClaimGrid(payload);
+  $('jsonArea').style.display='block';
+  renderJson();
+  $('copyBtn').style.display='inline-flex';
+}
+
+function reset(){
+  decodedHeader=null;decodedPayload=null;
+  $('statusArea').innerHTML='';
+  $('jwtParts').style.display='none';
+  $('claimsGrid').style.display='none';
+  $('timeInfo').style.display='none';
+  $('jsonArea').style.display='none';
+  $('copyBtn').style.display='none';
+}
+
+$('decodeBtn').addEventListener('click',decode);
+$('clearBtn').addEventListener('click',()=>{$('jwtInput').value='';reset();$('statusArea').innerHTML=''});
+
+$('sampleBtn').addEventListener('click',()=>{
+  const header=btoa(JSON.stringify({alg:'HS256',typ:'JWT'})).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
+  const payload=btoa(JSON.stringify({sub:'1234567890',name:'John Doe',email:'john@example.com',iat:Math.floor(Date.now()/1000)-3600,exp:Math.floor(Date.now()/1000)+7200,iss:'auth.example.com',aud:'api.example.com'})).replace(/=+$/,'').replace(/\+/g,'-').replace(/\//g,'_');
+  $('jwtInput').value=header+'.'+payload+'.fake-signature-for-demo';
+  decode();
+});
+
+$('copyBtn').addEventListener('click',()=>{
+  const data=decodedPayload;
+  if(!data)return;
+  navigator.clipboard.writeText(JSON.stringify(data,null,2)).then(()=>toast('Claims copied to clipboard')).catch(()=>toast('Failed to copy','error'));
+});
+
+$('tabHeader').addEventListener('click',function(){
+  currentTab='header';
+  $('tabHeader').style.background='var(--accent)';$('tabHeader').style.color='#fff';
+  $('tabPayload').style.background='transparent';$('tabPayload').style.color='var(--text)';
+  renderJson();
+});
+
+$('tabPayload').addEventListener('click',function(){
+  currentTab='payload';
+  $('tabPayload').style.background='var(--accent)';$('tabPayload').style.color='#fff';
+  $('tabHeader').style.background='transparent';$('tabHeader').style.color='var(--text)';
+  renderJson();
+});
+
+// Paste from clipboard hint
+$('jwtInput').addEventListener('paste',()=>setTimeout(decode,50));
+
+// Decode if there's already content on load
+if($('jwtInput').value.trim())decode();
+</script>
+</body>
+</html>

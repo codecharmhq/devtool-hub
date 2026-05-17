@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CORS Auditor — CORS Header Tester & Debugger</title>
+<meta name="description" content="Test CORS headers, analyze preflight requests, decode CORS errors, and find the right configuration. Built-in reference for S3, Nginx, Express, and more. $4 lifetime access.">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#0b0f1a;--bg2:#111827;--card:#1a2332;--surface:#1e293b;--border:#2d3a50;--text:#e2e8f0;--text2:#94a3b8;--text3:#64748b;--accent:#3b82f6;--accent-hover:#2563eb;--success:#22c55e;--warning:#f59e0b;--error:#ef4444;--info:#06b6d4;--radius:12px;--radius-sm:8px}
+html{font-size:15px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh;padding:0}
+/* Header */
+header{padding:24px 24px 0;max-width:1200px;margin:0 auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.logo{font-size:1.5rem;font-weight:800;background:linear-gradient(135deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:-0.5px}
+.badge{font-size:.65rem;background:var(--accent);color:#fff;padding:2px 10px;border-radius:99px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;background:linear-gradient(135deg,#3b82f6,#8b5cf6)}
+.subtitle{color:var(--text2);font-size:.85rem;width:100%;margin-top:-8px}
+/* Tab Nav */
+.tab-nav{display:flex;gap:2px;overflow-x:auto;padding:20px 24px 0;max-width:1200px;margin:0 auto;scrollbar-width:none;border-bottom:1px solid var(--border);padding-bottom:0}
+.tab-nav::-webkit-scrollbar{display:none}
+.tab-btn{padding:10px 20px;background:transparent;border:none;color:var(--text2);font-size:.85rem;font-weight:500;cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;border-radius:var(--radius-sm) var(--radius-sm) 0 0}
+.tab-btn:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+/* Main */
+main{max-width:1200px;margin:0 auto;padding:24px}
+.tab-content{display:none;animation:fadeIn .3s ease}
+.tab-content.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* Cards */
+.card{background:var(--card);border-radius:var(--radius);border:1px solid var(--border);padding:24px;margin-bottom:20px}
+.card h2{font-size:1.1rem;font-weight:700;margin-bottom:16px;color:var(--text)}
+.card h3{font-size:.95rem;font-weight:600;margin-bottom:10px;color:var(--text)}
+.card p{color:var(--text2);font-size:.85rem;margin-bottom:12px}
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.form-group{display:flex;flex-direction:column;gap:5px}
+.form-group.full{grid-column:1/-1}
+label{font-size:.8rem;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.4px}
+input,select,textarea{padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:.85rem;font-family:inherit;transition:border-color .2s;width:100%}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+textarea{resize:vertical;min-height:100px;font-family:'SF Mono','Cascadia Code','Consolas',monospace;font-size:.82rem}
+select{cursor:pointer;appearance:auto}
+::placeholder{color:var(--text3)}
+/* Presets */
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.preset-btn{padding:4px 10px;font-size:.72rem;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text2);cursor:pointer;transition:all .15s}
+.preset-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* Headers */
+.header-row{display:flex;gap:8px;margin-bottom:6px;align-items:center}
+.header-row input{flex:1}
+.btn-icon{width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:transparent;border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text2);cursor:pointer;font-size:1.1rem;transition:all .15s;flex-shrink:0}
+.btn-icon:hover{background:rgba(239,68,68,.15);border-color:var(--error);color:var(--error)}
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border:none;border-radius:var(--radius-sm);font-size:.85rem;font-weight:600;cursor:pointer;transition:all .2s;font-family:inherit}
+.btn-primary{background:var(--accent);color:#fff;padding:12px 28px;border-radius:var(--radius-sm);font-weight:600;font-size:.9rem;border:none;cursor:pointer;transition:all .2s;font-family:inherit;display:inline-flex;align-items:center;gap:8px}
+.btn-primary:hover{background:var(--accent-hover);transform:translateY(-1px);box-shadow:0 4px 20px rgba(59,130,246,.3)}
+.btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+.btn-sm{background:transparent;color:var(--accent);border:1px solid var(--accent);padding:6px 14px;border-radius:var(--radius-sm);font-size:.78rem;font-weight:500;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn-sm:hover{background:var(--accent);color:#fff}
+.btn-danger{background:transparent;color:var(--error);border:1px solid var(--error);padding:6px 14px;border-radius:var(--radius-sm);font-size:.78rem;cursor:pointer;transition:all .15s;font-family:inherit}
+.btn-danger:hover{background:var(--error);color:#fff}
+/* Results */
+.result-card{background:var(--card);border-radius:var(--radius);border:1px solid var(--border);padding:24px;margin-bottom:20px}
+.result-header{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.status-badge{padding:4px 14px;border-radius:99px;font-size:.78rem;font-weight:700}
+.status-2xx{background:rgba(34,197,94,.15);color:var(--success)}
+.status-error{background:rgba(239,68,68,.15);color:var(--error)}
+.status-3xx{background:rgba(245,158,11,.15);color:var(--warning)}
+/* Header Table */
+.header-table{width:100%;border-collapse:collapse;font-size:.83rem;margin-top:8px}
+.header-table th{text-align:left;color:var(--text3);font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.4px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.header-table td{padding:10px 12px;border-bottom:1px solid rgba(45,58,80,.5);vertical-align:middle}
+.header-table tr:last-child td{border-bottom:none}
+.header-name{font-family:'SF Mono','Cascadia Code','Consolas',monospace;font-size:.8rem;color:var(--accent);font-weight:500}
+.header-value{font-family:'SF Mono','Cascadia Code','Consolas',monospace;font-size:.78rem;color:var(--text);word-break:break-all}
+.status-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;flex-shrink:0}
+.status-good{background:var(--success);box-shadow:0 0 8px rgba(34,197,94,.4)}
+.status-bad{background:var(--error);box-shadow:0 0 8px rgba(239,68,68,.4)}
+.status-missing{background:var(--text3);opacity:.5}
+.header-status{display:flex;align-items:center;gap:6px;font-size:.78rem;font-weight:500}
+.header-status.good{color:var(--success)}
+.header-status.bad{color:var(--error)}
+.header-exp{color:var(--text3);font-size:.78rem;line-height:1.5;max-width:280px}
+/* Gauge */
+.gauge-wrap{display:flex;align-items:center;gap:28px;margin-bottom:16px;flex-wrap:wrap}
+.gauge-svg{flex-shrink:0}
+.gauge-info{flex:1;min-width:200px}
+.gauge-score{font-size:2.2rem;font-weight:800;line-height:1}
+.gauge-label{color:var(--text2);font-size:.78rem;margin-top:4px}
+.gauge-rec{list-style:none;padding:0}
+.gauge-rec li{padding:6px 0 6px 20px;position:relative;font-size:.83rem;color:var(--text2);line-height:1.4}
+.gauge-rec li::before{content:'';position:absolute;left:0;top:11px;width:8px;height:8px;border-radius:50%}
+.gauge-rec li.rec-good::before{background:var(--success)}
+.gauge-rec li.rec-warn::before{background:var(--warning)}
+.gauge-rec li.rec-error::before{background:var(--error)}
+/* Result info */
+.result-info{background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.25);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:16px;font-size:.82rem;color:var(--info);line-height:1.5}
+.result-info strong{color:var(--text)}
+/* Error Tab */
+.error-result{padding:16px;border-radius:var(--radius-sm);margin-top:12px}
+.error-result.explained{background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.25)}
+.error-result .error-category{font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;color:var(--accent);font-weight:700;margin-bottom:4px}
+.error-result .error-title{font-size:1rem;font-weight:700;color:var(--text);margin-bottom:8px}
+.error-result .error-explain{color:var(--text2);font-size:.85rem;line-height:1.6;margin-bottom:8px}
+.error-result .error-fix{background:rgba(34,197,94,.1);border-left:3px solid var(--success);padding:10px 14px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.82rem;color:var(--text);margin-top:6px}
+.error-result .error-fix strong{color:var(--success)}
+/* Reference */
+.ref-item{border:1px solid var(--border);border-radius:var(--radius-sm);margin-bottom:8px;overflow:hidden}
+.ref-header{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer;background:var(--surface);transition:background .15s}
+.ref-header:hover{background:rgba(255,255,255,.04)}
+.ref-header h3{font-size:.88rem;font-weight:600;color:var(--text);margin:0}
+.ref-header .ref-toggle{color:var(--text3);font-size:1.1rem;transition:transform .2s}
+.ref-header.open .ref-toggle{transform:rotate(180deg)}
+.ref-body{padding:0 16px 16px;display:none}
+.ref-body.open{display:block}
+.ref-body pre{background:var(--bg);padding:14px;border-radius:var(--radius-sm);font-family:'SF Mono','Cascadia Code','Consolas',monospace;font-size:.78rem;color:var(--text2);overflow-x:auto;line-height:1.5;position:relative;white-space:pre-wrap;word-break:break-all}
+.ref-body .ref-desc{color:var(--text3);font-size:.82rem;margin-bottom:10px}
+.copy-btn{position:absolute;top:8px;right:8px;background:var(--surface);border:1px solid var(--border);border-radius:4px;color:var(--text2);font-size:.7rem;padding:4px 8px;cursor:pointer;transition:all .15s}
+.copy-btn:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+/* History */
+.history-empty{text-align:center;padding:40px 20px;color:var(--text3);font-size:.9rem}
+.history-table{width:100%;border-collapse:collapse;font-size:.82rem}
+.history-table th{text-align:left;padding:8px 12px;color:var(--text3);font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border)}
+.history-table td{padding:10px 12px;border-bottom:1px solid rgba(45,58,80,.4)}
+.history-table tr{cursor:pointer;transition:background .15s}
+.history-table tr:hover{background:rgba(255,255,255,.03)}
+.history-score{font-weight:700}
+.history-score.high{color:var(--success)}
+.history-score.medium{color:var(--warning)}
+.history-score.low{color:var(--error)}
+/* Preflight */
+.preflight-box{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-top:10px;font-family:'SF Mono','Cascadia Code','Consolas',monospace;font-size:.8rem;color:var(--text2);line-height:1.6;overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.preflight-trigger{padding:12px 16px;border-radius:var(--radius-sm);margin-top:8px;font-size:.85rem}
+.preflight-trigger.required{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);color:var(--warning)}
+.preflight-trigger.not-required{background:rgba(34,197,94,.1);border:1px solid rgba(34,197,94,.3);color:var(--success)}
+/* Spinner */
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* Toast */
+#toast-container{position:fixed;top:16px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 18px;font-size:.83rem;color:var(--text);box-shadow:0 8px 30px rgba(0,0,0,.4);animation:slideIn .25s ease;pointer-events:auto;max-width:360px;display:flex;align-items:center;gap:10px}
+.toast.success{border-left:3px solid var(--success)}
+.toast.error{border-left:3px solid var(--error)}
+.toast.info{border-left:3px solid var(--info)}
+@keyframes slideIn{from{transform:translateX(100%);opacity:0}to{transform:translateX(0);opacity:1}}
+/* Empty state */
+.empty-state{text-align:center;padding:60px 20px;color:var(--text3)}
+.empty-state .icon{font-size:2.5rem;margin-bottom:12px;opacity:.4}
+.empty-state h3{color:var(--text2);font-size:1rem;margin-bottom:6px}
+.empty-state p{font-size:.85rem}
+/* Responsive */
+@media(max-width:768px){
+  header{padding:16px 16px 0}
+  .tab-nav{padding:14px 16px 0;gap:0}
+  .tab-btn{padding:8px 14px;font-size:.8rem}
+  main{padding:16px}
+  .form-grid{grid-template-columns:1fr}
+  .card{padding:16px}
+  .gauge-wrap{flex-direction:column;align-items:flex-start}
+  .header-table{font-size:.78rem}
+  .header-table th,.header-table td{padding:6px 8px}
+  .header-exp{max-width:160px}
+  .result-card{padding:16px}
+  .history-table{font-size:.75rem}
+  .history-table th,.history-table td{padding:6px 8px}
+}
+@media(max-width:480px){
+  .logo{font-size:1.2rem}
+  .subtitle{font-size:.75rem}
+  .tab-btn{padding:6px 10px;font-size:.72rem}
+  .btn-primary{padding:10px 20px;font-size:.82rem;width:100%;justify-content:center}
+}
+/* Helper */
+.hidden{display:none!important}
+.mt-8{margin-top:8px}
+.mt-12{margin-top:12px}
+.mt-16{margin-top:16px}
+.mb-8{margin-bottom:8px}
+.gap-8{display:flex;gap:8px;flex-wrap:wrap}
+.text-muted{color:var(--text3)}
+.text-sm{font-size:.78rem}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:.7rem;font-weight:600;background:var(--surface);color:var(--text2)}
+/* Info box */
+.info-box{background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.2);border-radius:var(--radius-sm);padding:14px 16px;font-size:.83rem;color:var(--text2);line-height:1.5;margin-bottom:16px}
+.info-box h4{color:var(--accent);font-size:.85rem;margin-bottom:6px}
+/* Checker result */
+.checker-syntax{font-size:.78rem;margin-top:4px}
+.checker-syntax.valid{color:var(--success)}
+.checker-syntax.invalid{color:var(--error)}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CORS Auditor</div>
+  <span class="badge">v1.0</span>
+  <div class="subtitle">CORS Header Tester &amp; Debugger — Test, analyze, and fix CORS configurations</div>
+</header>
+
+<nav class="tab-nav" role="tablist">
+  <button class="tab-btn active" data-tab="tester" role="tab" aria-selected="true">Tester</button>
+  <button class="tab-btn" data-tab="preflight" role="tab">Preflight</button>
+  <button class="tab-btn" data-tab="checker" role="tab">Checker</button>
+  <button class="tab-btn" data-tab="errors" role="tab">Error Decoder</button>
+  <button class="tab-btn" data-tab="reference" role="tab">Reference</button>
+  <button class="tab-btn" data-tab="history" role="tab">History</button>
+</nav>
+
+<main>
+  <!-- ==================== TAB: TESTER ==================== -->
+  <section id="tab-tester" class="tab-content active" role="tabpanel">
+    <div class="card">
+      <h2>CORS Request Test</h2>
+      <p>Send a cross-origin request to check CORS headers. Note: browser security may block the actual request — if so, use the <strong>Checker</strong> tab to paste headers obtained from <code>curl -i</code> or browser DevTools.</p>
+      <div class="form-grid">
+        <div class="form-group full">
+          <label for="test-url">Target URL</label>
+          <input type="url" id="test-url" placeholder="https://api.example.com/data" value="">
+        </div>
+        <div class="form-group">
+          <label for="test-origin">Origin (simulate)</label>
+          <input type="text" id="test-origin" placeholder="https://your-app.com" value="">
+          <div class="presets">
+            <button class="preset-btn" data-origin="http://localhost:3000">localhost:3000</button>
+            <button class="preset-btn" data-origin="https://example.com">example.com</button>
+            <button class="preset-btn" data-origin="https://app.example.com">app.example.com</button>
+            <button class="preset-btn" data-origin="https://yourdomain.com">yourdomain.com</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="test-method">Method</label>
+          <select id="test-method">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+            <option value="PUT">PUT</option>
+            <option value="DELETE">DELETE</option>
+            <option value="PATCH">PATCH</option>
+            <option value="OPTIONS">OPTIONS</option>
+            <option value="HEAD">HEAD</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group full">
+        <label>Custom Request Headers</label>
+        <div id="custom-headers"></div>
+        <button class="btn-sm mt-8" id="add-header-btn">+ Add Header</button>
+      </div>
+      <button class="btn-primary mt-16" id="send-test-btn">Send Test Request</button>
+    </div>
+    <div id="test-results" class="hidden"></div>
+  </section>
+
+  <!-- ==================== TAB: PREFLIGHT ==================== -->
+  <section id="tab-preflight" class="tab-content" role="tabpanel">
+    <div class="card">
+      <h2>Preflight Simulator</h2>
+      <p>See whether your request triggers a CORS preflight (OPTIONS) request and what it looks like.</p>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="preflight-method">Method</label>
+          <select id="preflight-method">
+            <option value="GET">GET</option>
+            <option value="POST">POST</option>
+            <option value="PUT">PUT</option>
+            <option value="DELETE">DELETE</option>
+            <option value="PATCH">PATCH</option>
+            <option value="OPTIONS">OPTIONS</option>
+            <option value="HEAD">HEAD</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="preflight-content-type">Content-Type</label>
+          <select id="preflight-content-type">
+            <option value="text/plain">text/plain</option>
+            <option value="application/x-www-form-urlencoded">application/x-www-form-urlencoded</option>
+            <option value="multipart/form-data">multipart/form-data</option>
+            <option value="application/json">application/json</option>
+            <option value="application/xml">application/xml</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group full">
+        <label for="preflight-headers">Custom Headers (comma-separated, e.g. Authorization, X-Custom)</label>
+        <input type="text" id="preflight-headers" placeholder="Authorization, X-Custom-Header, X-Requested-With" value="">
+      </div>
+    </div>
+    <div id="preflight-result"></div>
+  </section>
+
+  <!-- ==================== TAB: CHECKER ==================== -->
+  <section id="tab-checker" class="tab-content" role="tabpanel">
+    <div class="card">
+      <h2>CORS Header Checker</h2>
+      <p>Paste response headers (from <code>curl -i</code>, browser DevTools Network tab, or <code>curl -I</code>) to analyze CORS configuration.</p>
+      <div class="form-group full">
+        <label for="checker-input">Response Headers</label>
+        <textarea id="checker-input" placeholder="HTTP/1.1 200 OK&#10;Content-Type: application/json&#10;Access-Control-Allow-Origin: https://example.com&#10;Access-Control-Allow-Methods: GET, POST, PUT&#10;Access-Control-Allow-Headers: Content-Type, Authorization&#10;Access-Control-Max-Age: 3600&#10;Access-Control-Allow-Credentials: true"></textarea>
+      </div>
+      <button class="btn-primary" id="checker-btn">Analyze Headers</button>
+    </div>
+    <div id="checker-results" class="hidden"></div>
+  </section>
+
+  <!-- ==================== TAB: ERRORS ==================== -->
+  <section id="tab-errors" class="tab-content" role="tabpanel">
+    <div class="card">
+      <h2>CORS Error Decoder</h2>
+      <p>Paste a CORS error message from your browser console. We'll decode it and tell you exactly what's wrong and how to fix it.</p>
+      <div class="form-group full">
+        <label for="error-input">CORS Error Message</label>
+        <textarea id="error-input" placeholder="Paste the full CORS error from Chrome/Firefox DevTools console here..."></textarea>
+      </div>
+      <button class="btn-primary" id="decode-error-btn">Decode Error</button>
+    </div>
+    <div id="error-results" class="hidden"></div>
+    <div class="card">
+      <h2>Common CORS Errors</h2>
+      <p>Click any error to decode it:</p>
+      <div id="common-errors-list" style="display:flex;flex-direction:column;gap:6px;margin-top:8px"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB: REFERENCE ==================== -->
+  <section id="tab-reference" class="tab-content" role="tabpanel">
+    <div class="card">
+      <h2>CORS Configuration Reference</h2>
+      <p>Ready-to-use CORS configurations for popular platforms. Click to expand and copy.</p>
+      <div id="ref-list"></div>
+    </div>
+  </section>
+
+  <!-- ==================== TAB: HISTORY ==================== -->
+  <section id="tab-history" class="tab-content" role="tabpanel">
+    <div class="card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:16px">
+        <h2 style="margin:0">Test History</h2>
+        <button class="btn-danger" id="clear-history-btn">Clear All</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast-container"></div>
+
+<script>
+(function(){
+'use strict';
+
+// ==== State ====
+const state = {
+  history: JSON.parse(localStorage.getItem('cors_auditor_history') || '[]')
+};
+
+// ==== DOM Helpers ====
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+// ==== Header Definitions for analysis ====
+const CORS_HEADERS = {
+  'access-control-allow-origin': {
+    label: 'Access-Control-Allow-Origin',
+    desc: 'Specifies which origins are allowed to access the resource. Can be a specific origin or "*" (any origin).',
+    weight: 30,
+    validate: v => {
+      if (!v) return { ok: false, msg: 'Missing — all CORS requests will fail.' };
+      const trimmed = v.trim();
+      if (trimmed === '*') return { ok: true, msg: 'Wildcard — allows any origin.' };
+      if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return { ok: true, msg: 'Specific origin — good.' };
+      return { ok: false, msg: 'Invalid format — must be "*" or a valid URL.' };
+    }
+  },
+  'access-control-allow-methods': {
+    label: 'Access-Control-Allow-Methods',
+    desc: 'Lists the HTTP methods allowed for cross-origin requests (used in preflight response).',
+    weight: 20,
+    validate: v => {
+      if (!v) return { ok: false, msg: 'Missing — preflight will fail for non-simple methods.' };
+      const methods = v.split(',').map(s => s.trim().toUpperCase());
+      const valid = methods.every(m => ['GET','POST','PUT','DELETE','PATCH','OPTIONS','HEAD','CONNECT','TRACE'].includes(m));
+      if (!valid) return { ok: false, msg: 'Contains unrecognized methods.' };
+      return { ok: true, msg: `${methods.length} method(s) allowed.` };
+    }
+  },
+  'access-control-allow-headers': {
+    label: 'Access-Control-Allow-Headers',
+    desc: 'Lists the custom headers allowed in cross-origin requests (used in preflight response).',
+    weight: 15,
+    validate: v => {
+      if (!v) return { ok: false, msg: 'Missing — preflight will fail if custom headers are sent.' };
+      const headers = v.split(',').map(s => s.trim());
+      return { ok: true, msg: `${headers.length} header(s) allowed.` };
+    }
+  },
+  'access-control-allow-credentials': {
+    label: 'Access-Control-Allow-Credentials',
+    desc: 'Indicates whether the request can include user credentials (cookies, HTTP auth).',
+    weight: 10,
+    validate: v => {
+      if (!v) return { ok: false, msg: 'Missing — credentials will not be included.' };
+      if (v.trim() === 'true') return { ok: true, msg: 'Credentials allowed.' };
+      return { ok: false, msg: 'Must be "true" — current value is invalid.' };
+    }
+  },
+  'access-control-max-age': {
+    label: 'Access-Control-Max-Age',
+    desc: 'How long (in seconds) the preflight result can be cached.',
+    weight: 10,
+    validate: v => {
+      if (!v) return { ok: false, msg: 'Missing — browser may use default/preflight for each request.' };
+      const secs = parseInt(v, 10);
+      if (isNaN(secs) || secs < 0) return { ok: false, msg: 'Invalid — must be a non-negative integer.' };
+      return { ok: true, msg: `${secs}s cache duration (${(secs/60).toFixed(1)} min).` };
+    }
+  },
+  'access-control-expose-headers': {
+    label: 'Access-Control-Expose-Headers',
+    desc: 'Specifies which response headers the browser can expose to client JavaScript.',
+    weight: 10,
+    validate: v => {
+      if (!v) return { ok: true, msg: 'Not set — only simple headers (Cache-Control, Content-Type, etc.) are exposed.' };
+      const headers = v.split(',').map(s => s.trim());
+      return { ok: true, msg: `${headers.length} header(s) exposed.` };
+    }
+  }
+};
+
+const CORS_HEADER_KEYS = Object.keys(CORS_HEADERS);
+
+// ==== Preflight Check ====
+function isSimpleMethod(method) {
+  return ['GET','HEAD','POST'].includes(method.toUpperCase());
+}
+function isSimpleContentType(ct) {
+  const base = ct.split(';')[0].trim().toLowerCase();
+  return ['text/plain','application/x-www-form-urlencoded','multipart/form-data'].includes(base);
+}
+function isSimpleHeader(name) {
+  const n = name.toLowerCase();
+  return ['accept','accept-language','content-language','content-type'].includes(n);
+}
+function needsPreflight(method, contentType, customHeaders) {
+  if (!isSimpleMethod(method)) return { needed: true, reason: `Method "${method}" is not a simple method (GET, HEAD, POST).` };
+  if (contentType && !isSimpleContentType(contentType)) return { needed: true, reason: `Content-Type "${contentType}" is not a simple content type.` };
+  const nonSimple = (customHeaders || []).filter(h => !isSimpleHeader(h));
+  if (nonSimple.length > 0) return { needed: true, reason: `Custom header(s) "${nonSimple.join(', ')}" trigger preflight.` };
+  return { needed: false, reason: 'This is a simple request — no preflight needed.' };
+}
+
+// ==== Health Score ====
+function calculateScore(analysis) {
+  let score = 0;
+  let total = 0;
+  for (const key of CORS_HEADER_KEYS) {
+    total += CORS_HEADERS[key].weight;
+    if (analysis[key] && analysis[key].present) {
+      if (analysis[key].valid) {
+        score += CORS_HEADERS[key].weight;
+      } else {
+        score += Math.round(CORS_HEADERS[key].weight * 0.3);
+      }
+    }
+  }
+  return Math.min(100, Math.max(0, Math.round((score / total) * 100)));
+}
+
+function getScoreColor(score) {
+  if (score >= 80) return 'var(--success)';
+  if (score >= 50) return 'var(--warning)';
+  return 'var(--error)';
+}
+
+function getScoreLabel(score) {
+  if (score >= 80) return 'Excellent';
+  if (score >= 60) return 'Good';
+  if (score >= 40) return 'Fair';
+  return 'Poor';
+}
+
+function getRecommendations(analysis, method) {
+  const recs = [];
+  for (const key of CORS_HEADER_KEYS) {
+    const h = analysis[key];
+    if (!h || !h.present) {
+      recs.push({ type: 'error', text: `Add the <strong>${CORS_HEADERS[key].label}</strong> header to your response. ${CORS_HEADERS[key].desc}` });
+    } else if (!h.valid) {
+      recs.push({ type: 'warn', text: `Fix the <strong>${CORS_HEADERS[key].label}</strong> header: ${h.msg}` });
+    }
+  }
+  if (analysis['access-control-allow-origin'] && analysis['access-control-allow-origin'].present && analysis['access-control-allow-origin'].value.trim() === '*' && analysis['access-control-allow-credentials'] && analysis['access-control-allow-credentials'].present && analysis['access-control-allow-credentials'].value.trim() === 'true') {
+    recs.push({ type: 'error', text: 'Cannot use <strong>Access-Control-Allow-Origin: *</strong> with <strong>Access-Control-Allow-Credentials: true</strong>. Use a specific origin instead.' });
+  }
+  if (method && analysis['access-control-allow-methods'] && analysis['access-control-allow-methods'].present) {
+    const methods = analysis['access-control-allow-methods'].value.split(',').map(s => s.trim().toUpperCase());
+    if (!methods.includes(method.toUpperCase())) {
+      recs.push({ type: 'warn', text: `Method <strong>${method}</strong> is not listed in Access-Control-Allow-Methods. Add it or the request will fail.` });
+    }
+  }
+  return recs.slice(0, 6);
+}
+
+// ==== Parse Header Text ====
+function parseHeaderText(text) {
+  const lines = text.split(/\r?\n/);
+  const headers = {};
+  let started = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    if (!started) {
+      if (/^HTTP\//.test(trimmed)) { started = true; continue; }
+      if (/^[A-Za-z]/.test(trimmed)) started = true;
+      else continue;
+    }
+    const idx = trimmed.indexOf(':');
+    if (idx > 0) {
+      const name = trimmed.slice(0, idx).trim();
+      const val = trimmed.slice(idx + 1).trim();
+      headers[name.toLowerCase()] = { raw: name, value: val };
+    }
+  }
+  return headers;
+}
+
+// ==== Analyze Headers (from parsed object) ====
+function analyzeParsedHeaders(parsed) {
+  const analysis = {};
+  for (const key of CORS_HEADER_KEYS) {
+    const found = parsed[key];
+    if (found) {
+      const val = found.value;
+      const validation = CORS_HEADERS[key].validate(val);
+      analysis[key] = {
+        present: true,
+        value: val,
+        valid: validation.ok,
+        msg: validation.msg
+      };
+    } else {
+      analysis[key] = {
+        present: false,
+        value: null,
+        valid: false,
+        msg: CORS_HEADERS[key].validate(null).msg
+      };
+    }
+  }
+  return analysis;
+}
+
+// ==== Render Gauge SVG ====
+function renderGaugeSVG(score, size = 120) {
+  const r = 50;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (score / 100) * circ;
+  const color = getScoreColor(score);
+  return `<svg width="${size}" height="${size}" viewBox="0 0 120 120" class="gauge-svg">
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--border)" stroke-width="8"/>
+    <circle cx="60" cy="60" r="${r}" fill="none" stroke="${color}" stroke-width="8"
+      stroke-dasharray="${circ}" stroke-dashoffset="${circ}"
+      stroke-linecap="round" transform="rotate(-90 60 60)"
+      style="transition: stroke-dashoffset 1s ease-in-out; stroke-dashoffset: ${offset};"/>
+    <text x="60" y="56" text-anchor="middle" fill="var(--text)" font-size="28" font-weight="800">${score}</text>
+    <text x="60" y="74" text-anchor="middle" fill="var(--text3)" font-size="10" font-weight="600">/ 100</text>
+  </svg>`;
+}
+
+// ==== Toast ====
+function showToast(msg, type = 'info') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = msg;
+  c.appendChild(t);
+  setTimeout(() => { t.style.opacity = '0'; t.style.transform = 'translateX(40px)'; t.style.transition = 'all .3s'; setTimeout(() => t.remove(), 300); }, 3500);
+}
+
+// ==== Tab System ====
+function initTabs() {
+  $$('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+}
+function switchTab(id) {
+  $$('.tab-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected','false'); });
+  $$('.tab-content').forEach(c => c.classList.remove('active'));
+  const btn = document.querySelector(`.tab-btn[data-tab="${id}"]`);
+  const content = document.getElementById(`tab-${id}`);
+  if (btn && content) {
+    btn.classList.add('active');
+    btn.setAttribute('aria-selected','true');
+    content.classList.add('active');
+  }
+}
+
+// ==== Tester ====
+function initTester() {
+  // Preset buttons
+  document.querySelectorAll('.preset-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.getElementById('test-origin').value = btn.dataset.origin;
+    });
+  });
+  // Add header row
+  document.getElementById('add-header-btn').addEventListener('click', () => addHeaderRow());
+  // Send test
+  document.getElementById('send-test-btn').addEventListener('click', runCorsTest);
+  // Add first header row
+  addHeaderRow();
+}
+
+function addHeaderRow(valueName, valueVal) {
+  const container = document.getElementById('custom-headers');
+  const row = document.createElement('div');
+  row.className = 'header-row';
+  row.innerHTML = `<input type="text" class="hdr-name" placeholder="Header name (e.g. Authorization)" value="${valueName || ''}">
+    <input type="text" class="hdr-value" placeholder="Header value" value="${valueVal || ''}">
+    <button class="btn-icon remove-header" title="Remove header">&times;</button>`;
+  row.querySelector('.remove-header').addEventListener('click', () => {
+    if (container.children.length > 1) row.remove();
+    else showToast('Need at least one header row.', 'error');
+  });
+  container.appendChild(row);
+}
+
+async function runCorsTest() {
+  const url = document.getElementById('test-url').value.trim();
+  const origin = document.getElementById('test-origin').value.trim();
+  const method = document.getElementById('test-method').value;
+  const resultsEl = document.getElementById('test-results');
+  const btn = document.getElementById('send-test-btn');
+
+  if (!url) { showToast('Please enter a target URL.', 'error'); return; }
+  try { new URL(url); } catch(e) { showToast('Invalid URL format.', 'error'); return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Testing...';
+  resultsEl.classList.add('hidden');
+
+  // Gather custom headers
+  const customHeaders = {};
+  document.querySelectorAll('#custom-headers .header-row').forEach(row => {
+    const name = row.querySelector('.hdr-name').value.trim();
+    const val = row.querySelector('.hdr-value').value.trim();
+    if (name) customHeaders[name] = val;
+  });
+
+  // Attempt fetch
+  let fetchSuccess = false;
+  let response = null;
+  let errorMsg = '';
+
+  try {
+    const opts = {
+      method,
+      mode: 'cors',
+      headers: { ...customHeaders }
+    };
+    if (origin) opts.headers['Origin'] = origin;
+    response = await fetch(url, opts);
+    fetchSuccess = true;
+  } catch (err) {
+    errorMsg = err.message;
+  }
+
+  // Build results
+  let html = '';
+
+  if (fetchSuccess && response) {
+    // Extract headers (limited for CORS)
+    const parsed = {};
+    for (const key of CORS_HEADER_KEYS) {
+      const val = response.headers.get(key);
+      if (val) parsed[key] = { raw: key, value: val };
+    }
+    // Add content-type for info
+    const ct = response.headers.get('content-type');
+    if (ct) parsed['content-type'] = { raw: 'Content-Type', value: ct };
+
+    const analysis = analyzeParsedHeaders(parsed);
+    const score = calculateScore(analysis);
+    const recs = getRecommendations(analysis, method);
+
+    // Save to history
+    saveToHistory({ url, origin, method, score, headerCount: Object.keys(parsed).length, timestamp: Date.now() });
+
+    html += `<div class="result-card">
+      <div class="result-header">
+        <span class="status-badge status-2xx">${response.status} ${response.statusText}</span>
+        <span class="tag">CORS Request Succeeded</span>
+        <span style="color:var(--success);font-size:.82rem;font-weight:600">&#10003; Server allows CORS</span>
+      </div>
+      <div class="result-info">
+        <strong>Request succeeded.</strong> The server responded with CORS headers. Review the analysis below for best practices.
+      </div>`;
+
+    html += renderHeaderAnalysis(analysis, score, recs);
+    html += `</div>`;
+  } else {
+    // Fetch failed (CORS error or network error)
+    const isCorsError = errorMsg.toLowerCase().includes('cors') || errorMsg.toLowerCase().includes('access-control');
+    const isNetworkError = errorMsg.toLowerCase().includes('networkerror') || errorMsg.toLowerCase().includes('failed to fetch');
+
+    html += `<div class="result-card">
+      <div class="result-header">
+        <span class="status-badge status-error">BLOCKED</span>
+        <span class="tag">CORS Error</span>
+      </div>
+      <div class="result-info">
+        <strong>The request was blocked by CORS policy.</strong> This is expected — browsers block cross-origin requests without proper CORS headers.
+        Use the <a href="#" onclick="switchTab('checker');return false" style="color:var(--accent)">Checker</a> tab to analyze headers from <code>curl -i</code>.
+      </div>
+      <div style="background:var(--bg);padding:12px 16px;border-radius:var(--radius-sm);font-family:monospace;font-size:.8rem;color:var(--error);word-break:break-word;margin-bottom:16px">
+        ${escapeHtml(errorMsg)}
+      </div>`;
+
+    // Try to decode the error
+    const decoded = decodeCorsError(errorMsg);
+    if (decoded) {
+      html += `<div style="background:rgba(6,182,212,.08);border:1px solid rgba(6,182,212,.25);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:16px">
+        <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.5px;color:var(--accent);font-weight:700;margin-bottom:4px">Error Analysis</div>
+        <div style="font-size:.9rem;font-weight:700;color:var(--text);margin-bottom:4px">${decoded.title}</div>
+        <div style="font-size:.83rem;color:var(--text2);line-height:1.5;margin-bottom:6px">${decoded.explain}</div>
+        <div style="background:rgba(34,197,94,.1);border-left:3px solid var(--success);padding:10px 14px;border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.82rem;color:var(--text);margin-top:6px"><strong>Fix:</strong> ${decoded.fix}</div>
+      </div>`;
+    }
+
+    // Show header analysis as empty (all missing)
+    const emptyParsed = {};
+    const analysis = analyzeParsedHeaders(emptyParsed);
+    const score = 0;
+
+    html += renderHeaderAnalysis(analysis, score, getRecommendations(analysis, method));
+    html += `</div>`;
+  }
+
+  resultsEl.innerHTML = html;
+  resultsEl.classList.remove('hidden');
+  btn.disabled = false;
+  btn.innerHTML = 'Send Test Request';
+  resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function renderHeaderAnalysis(analysis, score, recs) {
+  let html = '';
+  // Score gauge
+  html += `<div class="gauge-wrap">${renderGaugeSVG(score)}
+    <div class="gauge-info">
+      <div class="gauge-score" style="color:${getScoreColor(score)}">${getScoreLabel(score)}</div>
+      <div class="gauge-label">CORS Health Score</div>
+    </div>
+  </div>`;
+
+  // Recommendations
+  if (recs.length > 0) {
+    html += `<h3 style="margin-bottom:8px">Recommendations</h3><ul class="gauge-rec">`;
+    for (const r of recs) {
+      html += `<li class="rec-${r.type}">${r.text}</li>`;
+    }
+    html += `</ul>`;
+  }
+
+  // Header table
+  html += `<h3 style="margin:16px 0 8px">CORS Header Analysis</h3>
+  <div style="overflow-x:auto"><table class="header-table">
+    <thead><tr>
+      <th style="width:240px">Header</th>
+      <th style="width:220px">Value</th>
+      <th style="width:110px">Status</th>
+      <th>Explanation</th>
+    </tr></thead><tbody>`;
+
+  for (const key of CORS_HEADER_KEYS) {
+    const h = analysis[key];
+    const info = CORS_HEADERS[key];
+    const statusClass = h.present ? (h.valid ? 'good' : 'bad') : 'bad';
+    const dotClass = h.present ? (h.valid ? 'status-good' : 'status-bad') : 'status-missing';
+    const statusText = h.present ? (h.valid ? 'OK' : 'Issue') : 'Missing';
+
+    html += `<tr>
+      <td><span class="header-name">${info.label}</span></td>
+      <td><span class="header-value">${h.present ? escapeHtml(h.value) : '<span class="text-muted">—</span>'}</span></td>
+      <td><span class="header-status ${statusClass}"><span class="status-dot ${dotClass}"></span>${statusText}</span></td>
+      <td><span class="header-exp">${h.msg || info.desc}</span></td>
+    </tr>`;
+  }
+
+  html += `</tbody></table></div>`;
+  return html;
+}
+
+// ==== Preflight ====
+function initPreflight() {
+  const methodEl = document.getElementById('preflight-method');
+  const ctEl = document.getElementById('preflight-content-type');
+  const headersEl = document.getElementById('preflight-headers');
+
+  function update() {
+    const method = methodEl.value;
+    const ct = ctEl.value;
+    const headersStr = headersEl.value.trim();
+    const customHeaders = headersStr ? headersStr.split(',').map(s => s.trim()).filter(Boolean) : [];
+
+    const pf = needsPreflight(method, ct, customHeaders);
+    const resultEl = document.getElementById('preflight-result');
+
+    let html = `<div class="card">
+      <h2>Preflight Analysis</h2>`;
+
+    // Trigger status
+    html += `<div class="preflight-trigger ${pf.needed ? 'required' : 'not-required'}">
+      <strong>${pf.needed ? '&#9888; Preflight Required' : '&#10003; No Preflight Needed'}</strong><br>
+      ${pf.reason}
+    </div>`;
+
+    if (pf.needed) {
+      // Show preflight request
+      html += `<h3 style="margin-top:16px">Preflight Request (OPTIONS)</h3>
+      <div class="preflight-box">OPTIONS /path HTTP/1.1
+Host: target-host.com
+Origin: ${document.getElementById('test-origin').value || 'https://your-app.com'}
+Access-Control-Request-Method: ${method}`;
+      if (customHeaders.length > 0) {
+        html += `\nAccess-Control-Request-Headers: ${customHeaders.join(', ')}`;
+      }
+      html += `</div>`;
+
+      // Expected response
+      html += `<h3 style="margin-top:12px">Expected Preflight Response</h3>
+      <div class="preflight-box">HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: ${document.getElementById('test-origin').value || 'https://your-app.com'} ${'/*'}
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, PATCH${method !== 'GET' && method !== 'POST' ? ', ' + method : ''}
+${customHeaders.length > 0 ? 'Access-Control-Allow-Headers: ' + customHeaders.join(', ') + '\n' : ''}Access-Control-Max-Age: 86400</div>`;
+
+      // When preflight is triggered
+      html += `<div class="info-box" style="margin-top:16px">
+        <h4>When is preflight triggered?</h4>
+        <p style="margin-bottom:4px">A preflight OPTIONS request is sent before the actual request when ANY of these conditions are met:</p>
+        <ul style="padding-left:20px;color:var(--text2);font-size:.82rem;line-height:1.8">
+          <li><strong>Non-simple method:</strong> PUT, DELETE, PATCH, CONNECT, OPTIONS, TRACE</li>
+          <li><strong>Non-simple Content-Type:</strong> application/json, application/xml, multipart/form-data (with file), text/xml</li>
+          <li><strong>Custom headers:</strong> Any header beyond Accept, Accept-Language, Content-Language, Content-Type</li>
+          <li><strong>Credentials:</strong> When withCredentials is set on XMLHttpRequest</li>
+        </ul>
+      </div>`;
+    } else {
+      // Simple request explanation
+      html += `<div class="info-box" style="margin-top:16px">
+        <h4>Simple Request</h4>
+        <p>This request qualifies as a "simple" CORS request. The browser will send the request directly without a preflight OPTIONS check. The server still needs to respond with the <strong>Access-Control-Allow-Origin</strong> header.</p>
+        <p style="margin-top:8px;margin-bottom:0">A request is "simple" when ALL of these are true:</p>
+        <ul style="padding-left:20px;color:var(--text2);font-size:.82rem;line-height:1.8;margin-top:4px">
+          <li>Method is GET, HEAD, or POST</li>
+          <li>Content-Type is text/plain, application/x-www-form-urlencoded, or multipart/form-data</li>
+          <li>No custom headers beyond Accept, Accept-Language, Content-Language, Content-Type</li>
+        </ul>
+      </div>`;
+    }
+
+    html += `</div>`;
+    resultEl.innerHTML = html;
+  }
+
+  methodEl.addEventListener('change', update);
+  ctEl.addEventListener('change', update);
+  headersEl.addEventListener('input', update);
+  // Initial render
+  update();
+}
+
+// ==== Checker ====
+function initChecker() {
+  document.getElementById('checker-btn').addEventListener('click', () => {
+    const input = document.getElementById('checker-input').value;
+    const resultsEl = document.getElementById('checker-results');
+
+    if (!input.trim()) {
+      showToast('Please paste response headers to analyze.', 'error');
+      return;
+    }
+
+    const parsed = parseHeaderText(input);
+    const corsKeys = Object.keys(parsed).filter(k => k.startsWith('access-control'));
+    if (corsKeys.length === 0) {
+      // Check if there are any headers at all
+      if (Object.keys(parsed).length === 0) {
+        resultsEl.innerHTML = `<div class="result-card"><div class="result-info"><strong>No headers found.</strong> Make sure to paste valid HTTP response headers, one per line (e.g., <code>Access-Control-Allow-Origin: *</code>).</div></div>`;
+      } else {
+        resultsEl.innerHTML = `<div class="result-card"><div class="result-info" style="background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);color:var(--warning)"><strong>No CORS headers found.</strong> The pasted content has ${Object.keys(parsed).length} header(s), but none are CORS-related. CORS headers start with <code>Access-Control-</code>.</div></div>`;
+      }
+      resultsEl.classList.remove('hidden');
+      return;
+    }
+
+    const analysis = analyzeParsedHeaders(parsed);
+    const score = calculateScore(analysis);
+    const recs = getRecommendations(analysis, null);
+
+    // Validate syntax
+    let syntaxIssues = [];
+    for (const key of corsKeys) {
+      if (key === 'access-control-allow-origin') {
+        const val = parsed[key].value;
+        if (val && val.includes(',') && !val.trim().startsWith('"')) {
+          syntaxIssues.push('Access-Control-Allow-Origin should have a single value. Multiple origins are not supported.');
+        }
+      }
+    }
+
+    let html = `<div class="result-card">`;
+
+    if (syntaxIssues.length > 0) {
+      html += `<div class="result-info" style="background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.3);color:var(--warning)">${syntaxIssues.join('<br>')}</div>`;
+    }
+
+    html += `<div class="checker-syntax ${score > 0 ? 'valid' : 'invalid'}" style="margin-bottom:12px">
+      Found <strong>${corsKeys.length}</strong> CORS header(s) — all being recognized by the browser ${score > 0 ? '&#10003;' : '&#10007;'}
+    </div>`;
+
+    html += renderHeaderAnalysis(analysis, score, recs);
+    html += `</div>`;
+
+    resultsEl.innerHTML = html;
+    resultsEl.classList.remove('hidden');
+    resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+// ==== Error Decoder ====
+const ERROR_PATTERNS = [
+  {
+    pattern: /No ['"]Access-Control-Allow-Origin['"] header is present/i,
+    title: 'Missing Access-Control-Allow-Origin Header',
+    explain: 'The server responded to the cross-origin request but did not include the Access-Control-Allow-Origin header in its response. Without this header, the browser blocks the request entirely.',
+    fix: 'On your server, add the header: <code>Access-Control-Allow-Origin: https://yourdomain.com</code> (or <code>*</code> for development).'
+  },
+  {
+    pattern: /multiple values/i,
+    title: 'Multiple Access-Control-Allow-Origin Values',
+    explain: 'The server returned multiple Access-Control-Allow-Origin headers or a single header with comma-separated values. The browser only allows a single origin value.',
+    fix: 'Ensure your server sends exactly one Access-Control-Allow-Origin header with a single value. For multiple origins, check the request Origin dynamically and echo it back.'
+  },
+  {
+    pattern: /wildcard.*credentials|credentials.*wildcard/i,
+    title: 'Wildcard Origin with Credentials',
+    explain: 'You cannot use Access-Control-Allow-Origin: * (wildcard) together with Access-Control-Allow-Credentials: true. This is a security restriction.',
+    fix: 'Set Access-Control-Allow-Origin to a specific origin (e.g., <code>https://yourdomain.com</code>) instead of <code>*</code>, or remove the Access-Control-Allow-Credentials: true header.'
+  },
+  {
+    pattern: /method\s+\w+\s+is not allowed/i,
+    title: 'Method Not Allowed by CORS',
+    explain: 'The HTTP method used in the request is not listed in the server\'s Access-Control-Allow-Methods header.',
+    fix: 'Add your method to the Access-Control-Allow-Methods header: <code>Access-Control-Allow-Methods: GET, POST, PUT, DELETE, PATCH, OPTIONS</code>'
+  },
+  {
+    pattern: /request header field.*is not allowed/i,
+    title: 'Custom Header Not Allowed',
+    explain: 'A custom header in your request is not listed in the server\'s Access-Control-Allow-Headers header. The browser blocks the request.',
+    fix: 'Add the missing header to the server\'s response: <code>Access-Control-Allow-Headers: Content-Type, Authorization, X-Custom-Header</code> (include all custom headers your client sends).'
+  },
+  {
+    pattern: /credentials.*is.*which must be ['"]true['"]/i,
+    title: 'Invalid Access-Control-Allow-Credentials Value',
+    explain: 'The Access-Control-Allow-Credentials header must have exactly the value "true" (case-sensitive). Any other value is treated as false.',
+    fix: 'Set the header to exactly: <code>Access-Control-Allow-Credentials: true</code>'
+  },
+  {
+    pattern: /preflight.*doesn't pass|preflight.*fail/i,
+    title: 'Preflight Request Failed',
+    explain: 'The OPTIONS preflight request was sent by the browser, but the server did not respond with valid CORS headers. The actual request was never sent.',
+    fix: 'Ensure your server handles OPTIONS requests and returns appropriate CORS headers: Access-Control-Allow-Origin, Access-Control-Allow-Methods, Access-Control-Allow-Headers.'
+  },
+  {
+    pattern: /redirect.*not allowed/i,
+    title: 'Redirect During CORS Request',
+    explain: 'The CORS request was redirected to a different URL, which the browser does not allow for CORS requests.',
+    fix: 'Avoid redirects for CORS endpoints. If needed, ensure the target URL in your client code is the final destination, or configure your server to not redirect.'
+  },
+  {
+    pattern: /blocked by CORS policy/i,
+    title: 'CORS Policy Blocked Request',
+    explain: 'The browser blocked the request due to CORS policy. This is a general error that can have various causes.',
+    fix: 'Check that your server includes Access-Control-Allow-Origin in its response. For specific debugging, look at the full error message for more details or use the Checker tab to analyze your headers.'
+  }
+];
+
+let lastDecodedError = '';
+
+function initErrors() {
+  document.getElementById('decode-error-btn').addEventListener('click', decodeInput);
+  document.getElementById('error-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.ctrlKey) decodeInput();
+  });
+
+  // Populate common errors
+  const list = document.getElementById('common-errors-list');
+  const examples = [
+    { text: 'No \'Access-Control-Allow-Origin\' header is present on the requested resource', idx: 0 },
+    { text: 'Response to preflight request doesn\'t pass access control check', idx: 6 },
+    { text: 'Request header field Authorization is not allowed by Access-Control-Allow-Headers', idx: 4 },
+    { text: 'The \'Access-Control-Allow-Origin\' header contains multiple values', idx: 1 },
+    { text: 'Method PUT is not allowed by Access-Control-Allow-Methods', idx: 3 },
+    { text: 'Cannot use wildcard with credentials mode', idx: 2 }
+  ];
+  for (const ex of examples) {
+    const btn = document.createElement('button');
+    btn.className = 'btn-sm';
+    btn.textContent = ex.text.length > 70 ? ex.text.slice(0, 70) + '...' : ex.text;
+    btn.title = ex.text;
+    btn.style.textAlign = 'left';
+    btn.style.width = '100%';
+    btn.addEventListener('click', () => {
+      document.getElementById('error-input').value = ex.text;
+      // Find and show
+      const decoded = ERROR_PATTERNS[ex.idx];
+      showDecodedResult(decoded, ex.text);
+    });
+    list.appendChild(btn);
+  }
+}
+
+function decodeInput() {
+  const input = document.getElementById('error-input').value.trim();
+  if (!input) { showToast('Please paste a CORS error message.', 'error'); return; }
+  const decoded = decodeCorsError(input);
+  if (decoded) {
+    showDecodedResult(decoded, input);
+  } else {
+    document.getElementById('error-results').innerHTML = `<div class="result-card">
+      <div class="error-result">
+        <div class="error-title">Could Not Identify Error</div>
+        <div class="error-explain">We couldn\'t match this error to a known CORS error pattern. It may be a network error (e.g., server unreachable) or a less common CORS issue.</div>
+        <div class="error-fix"><strong>Recommendation:</strong> Check that the server is reachable, the URL is correct, and the server has CORS headers configured. Try the <a href="#" onclick="switchTab(\'checker\');return false" style="color:var(--accent)">Checker</a> tab to analyze headers from curl.</div>
+      </div>
+    </div>`;
+    document.getElementById('error-results').classList.remove('hidden');
+  }
+}
+
+function decodeCorsError(text) {
+  for (const entry of ERROR_PATTERNS) {
+    if (entry.pattern.test(text)) return entry;
+  }
+  return null;
+}
+
+function showDecodedResult(decoded, inputText) {
+  document.getElementById('error-results').innerHTML = `<div class="result-card">
+    <div class="error-result explained">
+      <div class="error-category">CORS Error Decoded</div>
+      <div class="error-title">${decoded.title}</div>
+      <div class="error-explain">${decoded.explain}</div>
+      <div class="error-fix"><strong>Fix:</strong> ${decoded.fix}</div>
+    </div>
+    <div style="margin-top:12px;background:var(--bg);padding:12px 16px;border-radius:var(--radius-sm);font-family:monospace;font-size:.78rem;color:var(--error);word-break:break-word">
+      ${escapeHtml(inputText)}
+    </div>
+  </div>`;
+  document.getElementById('error-results').classList.remove('hidden');
+  document.getElementById('error-results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ==== Reference ====
+function initReference() {
+  const refs = {
+    'S3 (AWS)': {
+      desc: 'Amazon S3 bucket CORS configuration (in the bucket permissions section).',
+      code: `[
+  {
+    "AllowedOrigins": ["https://yourdomain.com"],
+    "AllowedMethods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
+    "AllowedHeaders": ["*"],
+    "ExposeHeaders": ["ETag", "x-amz-request-id"],
+    "MaxAgeSeconds": 3600
+  }
+]`
+    },
+    'Nginx': {
+      desc: 'Nginx server block with CORS headers. Apply inside a server or location block.',
+      code: `location /api/ {
+    if ($request_method = 'OPTIONS') {
+        add_header 'Access-Control-Allow-Origin' 'https://yourdomain.com';
+        add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS';
+        add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization';
+        add_header 'Access-Control-Max-Age' 86400;
+        return 204;
+    }
+    add_header 'Access-Control-Allow-Origin' 'https://yourdomain.com' always;
+    add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS' always;
+    add_header 'Access-Control-Allow-Headers' 'Content-Type, Authorization' always;
+    # proxy_pass http://backend;
+}`
+    },
+    'Apache (.htaccess)': {
+      desc: 'Apache CORS configuration using mod_headers in .htaccess or virtual host.',
+      code: `<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "https://yourdomain.com"
+    Header set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
+    Header set Access-Control-Allow-Headers "Content-Type, Authorization"
+    Header set Access-Control-Max-Age "86400"
+
+    # Handle preflight
+    RewriteEngine On
+    RewriteCond %{REQUEST_METHOD} OPTIONS
+    RewriteRule ^(.*)$ $1 [R=204,L]
+</IfModule>`
+    },
+    'Express (Node.js)': {
+      desc: 'Express.js using the cors middleware package.',
+      code: `const cors = require('cors');
+
+const corsOptions = {
+  origin: 'https://yourdomain.com',
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  credentials: true,
+  maxAge: 86400,
+  exposedHeaders: ['X-Request-Id']
+};
+
+app.use(cors(corsOptions));
+
+// Or per-route:
+app.get('/api/data', cors(corsOptions), (req, res) => {
+  res.json({ message: 'CORS enabled' });
+});`
+    },
+    'Django (Python)': {
+      desc: 'Django with django-cors-headers package.',
+      code: `# Install: pip install django-cors-headers
+
+# settings.py
+INSTALLED_APPS = [
+    ...,
+    'corsheaders',
+]
+
+MIDDLEWARE = [
+    'corsheaders.middleware.CorsMiddleware',  # As high as possible
+    ...,
+]
+
+CORS_ALLOWED_ORIGINS = [
+    "https://yourdomain.com",
+    "https://app.yourdomain.com",
+]
+
+CORS_ALLOW_METHODS = [
+    'GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'
+]
+
+CORS_ALLOW_HEADERS = [
+    'Content-Type', 'Authorization', 'X-Requested-With'
+]
+
+CORS_ALLOW_CREDENTIALS = True
+CORS_MAX_AGE = 86400`
+    },
+    'Flask (Python)': {
+      desc: 'Flask with flask-cors extension.',
+      code: `from flask import Flask
+from flask_cors import CORS
+
+app = Flask(__name__)
+
+# Allow all origins (dev)
+CORS(app)
+
+# Specific configuration
+CORS(app, resources={
+    r"/api/*": {
+        "origins": "https://yourdomain.com",
+        "methods": ["GET", "POST", "PUT", "DELETE"],
+        "allow_headers": ["Content-Type", "Authorization"],
+        "supports_credentials": True,
+        "max_age": 86400
+    }
+})
+
+@app.route('/api/data')
+def get_data():
+    return {"message": "CORS enabled"}`
+    },
+    'Spring Boot (Java)': {
+      desc: 'Spring Boot CORS configuration using WebMvcConfigurer.',
+      code: `import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.servlet.config.annotation.*;
+
+@Configuration
+public class CorsConfig implements WebMvcConfigurer {
+
+    @Override
+    public void addCorsMappings(CorsRegistry registry) {
+        registry.addMapping("/api/**")
+            .allowedOrigins("https://yourdomain.com")
+            .allowedMethods("GET", "POST", "PUT", "DELETE", "OPTIONS")
+            .allowedHeaders("Content-Type", "Authorization")
+            .allowCredentials(true)
+            .maxAge(86400);
+    }
+}
+
+// Or per-controller with @CrossOrigin:
+// @CrossOrigin(origins = "https://yourdomain.com")
+// @RestController
+// @RequestMapping("/api")`
+    },
+    'Cloudflare Workers': {
+      desc: 'Cloudflare Workers with CORS headers.',
+      code: `addEventListener('fetch', event => {
+  event.respondWith(handleRequest(event.request))
+})
+
+async function handleRequest(request) {
+  const headers = {
+    'Access-Control-Allow-Origin': 'https://yourdomain.com',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Max-Age': '86400',
+  };
+
+  // Handle preflight
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { headers });
+  }
+
+  const response = await fetch(request);
+  const newHeaders = new Headers(response.headers);
+  Object.entries(headers).forEach(([k, v]) => newHeaders.set(k, v));
+
+  return new Response(response.body, {
+    status: response.status,
+    headers: newHeaders
+  });
+}`
+    }
+  };
+
+  const container = document.getElementById('ref-list');
+  for (const [name, ref] of Object.entries(refs)) {
+    const item = document.createElement('div');
+    item.className = 'ref-item';
+    item.innerHTML = `<div class="ref-header">
+      <h3>${name}</h3>
+      <span class="ref-toggle">&#9660;</span>
+    </div>
+    <div class="ref-body">
+      <div class="ref-desc">${ref.desc}</div>
+      <pre>${escapeHtml(ref.code)}<button class="copy-btn" data-code="${escapeAttr(ref.code)}">Copy</button></pre>
+    </div>`;
+
+    item.querySelector('.ref-header').addEventListener('click', () => {
+      const body = item.querySelector('.ref-body');
+      const header = item.querySelector('.ref-header');
+      body.classList.toggle('open');
+      header.classList.toggle('open');
+    });
+
+    const copyBtn = item.querySelector('.copy-btn');
+    copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      navigator.clipboard.writeText(copyBtn.dataset.code).then(() => {
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
+      }).catch(() => {
+        showToast('Failed to copy.', 'error');
+      });
+    });
+
+    container.appendChild(item);
+  }
+}
+
+// ==== History ====
+function initHistory() {
+  document.getElementById('clear-history-btn').addEventListener('click', () => {
+    if (state.history.length === 0) { showToast('No history to clear.', 'info'); return; }
+    state.history = [];
+    localStorage.setItem('cors_auditor_history', '[]');
+    renderHistory();
+    showToast('History cleared.', 'success');
+  });
+  renderHistory();
+}
+
+function saveToHistory(entry) {
+  state.history.unshift(entry);
+  if (state.history.length > 100) state.history = state.history.slice(0, 100);
+  localStorage.setItem('cors_auditor_history', JSON.stringify(state.history));
+}
+
+function renderHistory() {
+  const container = document.getElementById('history-list');
+  if (state.history.length === 0) {
+    container.innerHTML = `<div class="history-empty">
+      <div style="font-size:2rem;margin-bottom:8px;opacity:.3">&#128203;</div>
+      <h3 style="color:var(--text2);font-size:1rem;margin-bottom:4px">No Test History</h3>
+      <p>Your CORS test results will appear here.</p>
+    </div>`;
+    return;
+  }
+
+  let html = `<div style="overflow-x:auto"><table class="history-table">
+    <thead><tr>
+      <th>URL</th>
+      <th>Origin</th>
+      <th>Method</th>
+      <th>Score</th>
+      <th>Time</th>
+    </tr></thead><tbody>`;
+
+  for (const entry of state.history) {
+    const scoreClass = entry.score >= 80 ? 'high' : entry.score >= 50 ? 'medium' : 'low';
+    const time = new Date(entry.timestamp).toLocaleString();
+    const displayUrl = entry.url.length > 50 ? entry.url.slice(0, 50) + '...' : entry.url;
+    html += `<tr data-url="${escapeAttr(entry.url)}" data-origin="${escapeAttr(entry.origin || '')}" data-method="${escapeAttr(entry.method)}">
+      <td title="${escapeAttr(entry.url)}" style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(displayUrl)}</td>
+      <td>${escapeHtml(entry.origin || '<span class="text-muted">—</span>')}</td>
+      <td><span class="tag">${escapeHtml(entry.method)}</span></td>
+      <td><span class="history-score ${scoreClass}">${entry.score !== undefined ? entry.score + '/100' : 'N/A'}</span></td>
+      <td style="color:var(--text3);font-size:.75rem">${escapeHtml(time)}</td>
+    </tr>`;
+  }
+
+  html += `</tbody></table></div>`;
+  container.innerHTML = html;
+
+  // Click to re-run
+  container.querySelectorAll('tr[data-url]').forEach(row => {
+    row.addEventListener('click', () => {
+      const url = row.dataset.url;
+      const origin = row.dataset.origin;
+      const method = row.dataset.method;
+      document.getElementById('test-url').value = url;
+      document.getElementById('test-origin').value = origin;
+      document.getElementById('test-method').value = method;
+      switchTab('tester');
+      showToast('Request loaded from history. Click "Send Test Request" to re-run.', 'info');
+    });
+  });
+}
+
+// ==== Utility ====
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function escapeAttr(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ==== Init ====
+document.addEventListener('DOMContentLoaded', () => {
+  initTabs();
+  initTester();
+  initPreflight();
+  initChecker();
+  initErrors();
+  initReference();
+  initHistory();
+});
+
+})();
+</script>
+</body>
+</html>

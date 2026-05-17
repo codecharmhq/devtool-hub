@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EncryptVault — Zero-Server Encryption</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236;
+  --border: #1e3a5f; --text: #e2e8f0; --text2: #94a3b8;
+  --accent: #8b5cf6; --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:750px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,#a78bfa,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+input[type="text"],input[type="password"],textarea,select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);outline:none;resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:140px;font-family:var(--mono);font-size:13px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#7c3aed}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-danger{background:var(--red);color:#fff}.btn-danger:hover{background:#dc2626}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+
+.tabs{display:flex;gap:2px;margin-bottom:16px;background:var(--bg);border-radius:8px;padding:4px}
+.tab{padding:8px 16px;border-radius:6px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:13px;font-family:var(--font);transition:all .15s}
+.tab.active{background:var(--accent);color:#fff}
+
+.output-area{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:16px;margin-top:12px;font-family:var(--mono);font-size:13px;word-break:break-all;max-height:300px;overflow-y:auto;position:relative}
+.output-area .copy-btn{position:absolute;top:8px;right:8px}
+
+.file-drop{background:var(--bg);border:2px dashed var(--border);border-radius:10px;padding:40px;text-align:center;cursor:pointer;transition:all .2s;margin-top:8px}
+.file-drop:hover,.file-drop.dragover{border-color:var(--accent);background:rgba(139,92,246,0.05)}
+.file-drop .icon{font-size:32px;margin-bottom:8px}
+.file-drop p{color:var(--text2);font-size:13px}
+
+.password-strength{height:4px;border-radius:2px;margin-top:4px;background:var(--border);overflow:hidden}
+.password-strength .bar{height:100%;transition:all .3s}
+.bar.weak{width:25%;background:var(--red)}
+.bar.medium{width:50%;background:var(--orange)}
+.bar.strong{width:75%;background:var(--accent)}
+.bar.very-strong{width:100%;background:var(--green)}
+
+.status-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:12px;font-size:12px;font-weight:600}
+.status-encrypted{background:rgba(34,197,94,0.1);color:var(--green);border:1px solid rgba(34,197,94,0.2)}
+.status-decrypted{background:rgba(59,130,246,0.1);color:var(--accent);border:1px solid rgba(59,130,246,0.2)}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.security-note{background:rgba(139,92,246,0.05);border:1px solid rgba(139,92,246,0.15);border-radius:8px;padding:12px;margin-top:8px;font-size:12px;color:var(--text2)}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>EncryptVault</h1>
+  <p>Military-grade AES-256-GCM encryption — your data never leaves your device</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('text')">Text Encrypt</button>
+      <button class="tab" onclick="switchTab('file')">File Encrypt</button>
+    </div>
+
+    <div id="tabText">
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;color:var(--text2);text-transform:uppercase">Password</label>
+        <div class="row" style="margin-top:4px">
+          <input type="password" id="encPassword" placeholder="Enter encryption password" oninput="checkStrength()" style="flex:3">
+          <button class="btn btn-outline btn-sm" onclick="generatePassword()" style="flex:0;white-space:nowrap">Generate</button>
+        </div>
+        <div class="password-strength"><div class="bar" id="strengthBar"></div></div>
+      </div>
+
+      <div style="margin-bottom:12px">
+        <label style="font-size:12px;color:var(--text2);text-transform:uppercase">Message to Encrypt</label>
+        <textarea id="plainText" placeholder="Type or paste text to encrypt..." style="margin-top:4px"></textarea>
+      </div>
+
+      <div class="row">
+        <button class="btn btn-primary" onclick="encryptText()">Encrypt</button>
+        <button class="btn btn-outline" onclick="clearAll()">Clear</button>
+      </div>
+
+      <div id="encResult" style="display:none">
+        <div class="output-area">
+          <button class="btn btn-outline btn-sm copy-btn" onclick="copyOutput('encOutput')">Copy</button>
+          <span class="status-badge status-encrypted" style="margin-bottom:8px">Encrypted</span>
+          <pre style="white-space:pre-wrap;word-break:break-all;margin-top:8px" id="encOutput"></pre>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn btn-outline btn-sm" onclick="downloadEncrypted()">Download .enc</button>
+        </div>
+      </div>
+
+      <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
+        <label style="font-size:12px;color:var(--text2);text-transform:uppercase">Decrypt Message</label>
+        <div class="row" style="margin-top:4px">
+          <input type="password" id="decPassword" placeholder="Decryption password" style="flex:2">
+        </div>
+        <textarea id="cipherText" placeholder="Paste encrypted text here..." style="margin-top:8px"></textarea>
+        <button class="btn btn-primary" onclick="decryptText()" style="margin-top:8px">Decrypt</button>
+        <div id="decResult" style="display:none;margin-top:12px">
+          <div class="output-area">
+            <span class="status-badge status-decrypted" style="margin-bottom:8px">Decrypted</span>
+            <pre style="white-space:pre-wrap;word-break:break-all;margin-top:8px" id="decOutput"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="tabFile" style="display:none">
+      <div class="file-drop" id="fileDropEnc" onclick="document.getElementById('fileInputEnc').click()">
+        <div class="icon">🔒</div>
+        <p>Click or drag a file to encrypt</p>
+        <p style="font-size:11px;color:var(--text2)">Any file type — max 50MB</p>
+      </div>
+      <input type="file" id="fileInputEnc" style="display:none" onchange="handleFileEncrypt(event)">
+      <div id="encFileInfo" style="display:none;margin-top:8px"></div>
+
+      <div class="row" style="margin-top:12px">
+        <input type="password" id="fileEncPassword" placeholder="Encryption password" style="flex:3">
+      </div>
+      <button class="btn btn-primary" onclick="encryptFile()" style="margin-top:8px" id="btnEncFile" disabled>Encrypt File</button>
+
+      <div style="margin-top:20px;padding-top:20px;border-top:1px solid var(--border)">
+        <div class="file-drop" id="fileDropDec" onclick="document.getElementById('fileInputDec').click()">
+          <div class="icon">🔓</div>
+          <p>Click or drag a .enc file to decrypt</p>
+        </div>
+        <input type="file" id="fileInputDec" style="display:none" onchange="handleFileDecrypt(event)">
+        <div id="decFileInfo" style="display:none;margin-top:8px"></div>
+        <div class="row" style="margin-top:12px">
+          <input type="password" id="fileDecPassword" placeholder="Decryption password" style="flex:3">
+        </div>
+        <button class="btn btn-primary" onclick="decryptFile()" style="margin-top:8px" id="btnDecFile" disabled>Decrypt File</button>
+      </div>
+    </div>
+
+    <div class="security-note">
+      <strong>Security:</strong> Encryption uses AES-256-GCM with PBKDF2 key derivation (100,000 iterations).
+      Your password never leaves your browser. All encryption happens locally.
+      <strong>If you lose your password, your data is gone forever.</strong> No backdoor exists.
+    </div>
+  </div>
+</div>
+<footer>Powered by DevStore &copy; 2026 — $4 lifetime tool</footer>
+
+<script>
+let currentTab = 'text';
+let encFileData = null;
+let encFileName = null;
+let decFileData = null;
+let decFileName = null;
+
+function $(id){return document.getElementById(id)}
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0 && tab==='text') || (i===1 && tab==='file')));
+  $('tabText').style.display = tab === 'text' ? 'block' : 'none';
+  $('tabFile').style.display = tab === 'file' ? 'block' : 'none';
+}
+
+// Password strength
+function checkStrength() {
+  const pw = $('encPassword').value;
+  const bar = $('strengthBar');
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+
+  bar.className = 'bar';
+  if (score <= 1) bar.classList.add('weak');
+  else if (score === 2) bar.classList.add('medium');
+  else if (score === 3) bar.classList.add('strong');
+  else bar.classList.add('very-strong');
+}
+
+function generatePassword() {
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
+  const array = new Uint8Array(24);
+  crypto.getRandomValues(array);
+  let pw = '';
+  for (let i = 0; i < 24; i++) pw += chars[array[i] % chars.length];
+  $('encPassword').value = pw;
+  checkStrength();
+  toast('Password generated — save it somewhere safe!');
+}
+
+// Key derivation
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+    keyMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+// Text encryption
+async function encryptText() {
+  const password = $('encPassword').value;
+  const plaintext = $('plainText').value;
+  if (!password) return toast('Enter a password', 'error');
+  if (!plaintext) return toast('Enter text to encrypt', 'error');
+
+  try {
+    const enc = new TextEncoder();
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt);
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(plaintext));
+
+    // Pack: salt (16) + iv (12) + ciphertext
+    const packed = new Uint8Array(16 + 12 + encrypted.byteLength);
+    packed.set(salt, 0);
+    packed.set(iv, 16);
+    packed.set(new Uint8Array(encrypted), 28);
+
+    const b64 = btoa(String.fromCharCode(...packed));
+    $('encOutput').textContent = b64;
+    $('encResult').style.display = 'block';
+    $('decResult').style.display = 'none';
+    toast('Text encrypted successfully');
+  } catch(e) {
+    toast('Encryption failed: ' + e.message, 'error');
+  }
+}
+
+async function decryptText() {
+  const password = $('decPassword').value;
+  const cipherB64 = $('cipherText').value.trim();
+  if (!password) return toast('Enter decryption password', 'error');
+  if (!cipherB64) return toast('Paste encrypted text', 'error');
+
+  try {
+    const packed = Uint8Array.from(atob(cipherB64), c => c.charCodeAt(0));
+    const salt = packed.slice(0, 16);
+    const iv = packed.slice(16, 28);
+    const ciphertext = packed.slice(28);
+
+    const key = await deriveKey(password, salt);
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+    const dec = new TextDecoder();
+    $('decOutput').textContent = dec.decode(decrypted);
+    $('decResult').style.display = 'block';
+    toast('Text decrypted successfully');
+  } catch(e) {
+    toast('Decryption failed — wrong password or corrupted data', 'error');
+  }
+}
+
+// File encryption
+function handleFileEncrypt(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 50 * 1024 * 1024) return toast('File too large (max 50MB)', 'error');
+  encFileName = file.name;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    encFileData = new Uint8Array(ev.target.result);
+    $('encFileInfo').innerHTML = `<span class="status-badge status-decrypted">${esc(encFileName)} (${(file.size/1024).toFixed(1)} KB)</span>`;
+    $('encFileInfo').style.display = 'block';
+    $('btnEncFile').disabled = false;
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function encryptFile() {
+  if (!encFileData) return toast('Select a file first', 'error');
+  const password = $('fileEncPassword').value;
+  if (!password) return toast('Enter a password', 'error');
+
+  try {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveKey(password, salt);
+
+    // Encrypt filename too
+    const enc = new TextEncoder();
+    const nameEncrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: crypto.getRandomValues(new Uint8Array(12)) }, key, enc.encode(encFileName));
+
+    const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encFileData);
+
+    // Pack: salt(16) + iv(12) + nameIV(12) + nameLen(4) + nameEnc + ciphertext
+    const nameBytes = new Uint8Array(nameEncrypted);
+    const dataBytes = new Uint8Array(encrypted);
+    const nameLen = new Uint8Array(new Uint32Array([nameBytes.byteLength]).buffer);
+    const packed = new Uint8Array(16 + 12 + 12 + 4 + nameBytes.byteLength + dataBytes.byteLength);
+    let offset = 0;
+    packed.set(salt, offset); offset += 16;
+    packed.set(iv, offset); offset += 12;
+    packed.set(new Uint8Array(nameEncrypted.slice(0, 12)), offset); offset += 12; // name IV
+    packed.set(nameLen, offset); offset += 4;
+    packed.set(nameBytes, offset); offset += nameBytes.byteLength;
+    packed.set(dataBytes, offset);
+
+    const blob = new Blob([packed], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = encFileName + '.enc'; a.click();
+    URL.revokeObjectURL(url);
+    toast('File encrypted & downloaded');
+  } catch(e) {
+    toast('Encryption failed: ' + e.message, 'error');
+  }
+}
+
+function handleFileDecrypt(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (!file.name.endsWith('.enc')) toast('Not a .enc file', 'error');
+  decFileName = file.name.replace('.enc', '');
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    decFileData = new Uint8Array(ev.target.result);
+    $('decFileInfo').innerHTML = `<span class="status-badge status-encrypted">${esc(file.name)} (${(file.size/1024).toFixed(1)} KB)</span>`;
+    $('decFileInfo').style.display = 'block';
+    $('btnDecFile').disabled = false;
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+async function decryptFile() {
+  if (!decFileData) return toast('Select a .enc file first', 'error');
+  const password = $('fileDecPassword').value;
+  if (!password) return toast('Enter decryption password', 'error');
+
+  try {
+    let offset = 0;
+    const salt = decFileData.slice(offset, offset + 16); offset += 16;
+    const iv = decFileData.slice(offset, offset + 12); offset += 12;
+    const nameIV = decFileData.slice(offset, offset + 12); offset += 12;
+    const nameLen = new Uint32Array(decFileData.slice(offset, offset + 4).buffer)[0]; offset += 4;
+    const nameEnc = decFileData.slice(offset, offset + nameLen); offset += nameLen;
+    const ciphertext = decFileData.slice(offset);
+
+    const key = await deriveKey(password, salt);
+    const dec = new TextDecoder();
+    const decryptedName = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: nameIV }, key, nameEnc);
+    const originalName = dec.decode(decryptedName);
+
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+    const blob = new Blob([decrypted]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = originalName; a.click();
+    URL.revokeObjectURL(url);
+    toast('File decrypted & downloaded');
+  } catch(e) {
+    toast('Decryption failed — wrong password or corrupted file', 'error');
+  }
+}
+
+// Drag & drop for file areas
+['fileDropEnc','fileDropDec'].forEach(id => {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('dragover'); });
+  el.addEventListener('dragleave', () => el.classList.remove('dragover'));
+  el.addEventListener('drop', function(e) {
+    e.preventDefault();
+    el.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (!file) return;
+    if (id === 'fileDropEnc') {
+      const dt = new DataTransfer(); dt.items.add(file);
+      $('fileInputEnc').files = dt.files;
+      handleFileEncrypt({ target: { files: dt.files } });
+    } else {
+      const dt = new DataTransfer(); dt.items.add(file);
+      $('fileInputDec').files = dt.files;
+      handleFileDecrypt({ target: { files: dt.files } });
+    }
+  });
+});
+
+function copyOutput(id) {
+  const text = $(id).textContent;
+  navigator.clipboard.writeText(text).then(() => toast('Copied to clipboard'));
+}
+
+function downloadEncrypted() {
+  const text = $('encOutput').textContent;
+  const blob = new Blob([text], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'encrypted.enc'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function clearAll() {
+  $('plainText').value = '';
+  $('encPassword').value = '';
+  $('encResult').style.display = 'none';
+  $('strengthBar').className = 'bar';
+}
+
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function toast(msg, type='success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type==='error'?'var(--red)':'var(--green)';
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2500);
+}
+</script>
+</body>
+</html>

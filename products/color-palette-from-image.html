@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Palette From Image — Extract Beautiful Color Schemes</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #06b6d4;
+  --accent-dim: rgba(6, 182, 212, 0.12);
+  --accent-light: #67e8f9;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:960px;margin:0 auto;padding:0 20px}
+
+header{text-align:center;padding:32px 20px 20px}
+header h1{font-size:26px;font-weight:700;color:var(--accent);margin-bottom:6px}
+header p{color:var(--text2);font-size:15px}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+
+.drop-zone{border:2px dashed var(--border);border-radius:var(--radius);padding:48px 24px;text-align:center;cursor:pointer;transition:all .2s}
+.drop-zone:hover,.drop-zone.drag-over{border-color:var(--accent);background:var(--accent-dim)}
+.drop-zone svg{opacity:0.5;margin-bottom:12px}
+.drop-zone p{color:var(--text2);font-size:14px}
+.drop-zone .or{color:var(--text2);font-size:12px;margin:8px 0}
+
+.uploaded-img-wrap{position:relative;max-width:400px;margin:0 auto 16px}
+.uploaded-img-wrap img{width:100%;border-radius:var(--radius-sm);display:block}
+.uploaded-img-wrap .clear-btn{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;border:none;cursor:pointer;font-size:16px;line-height:28px;text-align:center;padding:0}
+
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.controls label{font-size:13px;color:var(--text2);white-space:nowrap}
+.controls input[type="range"]{width:120px;accent-color:var(--accent)}
+.controls select{padding:8px 12px;background:var(--bg);border:2px solid var(--border);border-radius:var(--radius-sm);color:var(--text);font-size:13px;font-family:var(--font);outline:none}
+.controls select:focus{border-color:var(--accent)}
+.count-badge{background:var(--accent);color:#000;font-weight:700;padding:2px 10px;border-radius:12px;font-size:13px}
+
+.palette-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-bottom:16px}
+.swatch{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;cursor:pointer;transition:all .15s}
+.swatch:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+.swatch-color{height:64px;position:relative}
+.swatch-color .hex-label{position:absolute;bottom:4px;left:4px;font-size:10px;font-family:var(--mono);background:rgba(0,0,0,0.6);color:#fff;padding:1px 4px;border-radius:3px}
+.swatch-info{padding:6px 8px;text-align:center}
+.swatch-hex{font-size:11px;font-family:var(--mono);color:var(--text);font-weight:600}
+.swatch-rgb{font-size:10px;font-family:var(--mono);color:var(--text2);margin-top:1px}
+
+.harmony-section{margin-top:16px}
+.harmony-section h3{font-size:14px;color:var(--text2);margin-bottom:8px}
+.harmony-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.harmony-chip{width:40px;height:40px;border-radius:50%;border:2px solid var(--border);cursor:pointer;transition:transform .15s}
+.harmony-chip:hover{transform:scale(1.2)}
+
+.export-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+
+.saved-section{margin-top:16px}
+.saved-list{display:flex;flex-wrap:wrap;gap:8px}
+.saved-item{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px;cursor:pointer;transition:all .15s}
+.saved-item:hover{border-color:var(--accent)}
+.saved-item .mini-palette{display:flex;gap:2px;height:20px;width:120px;border-radius:3px;overflow:hidden;margin-bottom:4px}
+.saved-item .mini-palette span{flex:1}
+.saved-item .saved-name{font-size:11px;color:var(--text2);text-align:center}
+.saved-item-actions{display:flex;gap:4px;margin-top:4px;justify-content:center}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-success{background:var(--green);color:#fff}.btn-success:hover{filter:brightness(0.85)}
+.btn-danger{background:var(--red);color:#fff}.btn-danger:hover{filter:brightness(0.85)}
+.btn-sm{padding:6px 14px;font-size:12px}
+
+input[type="text"],input[type="number"],textarea,select{
+  width:100%;padding:12px 16px;background:var(--bg);border:2px solid var(--border);
+  border-radius:10px;color:var(--text);font-size:14px;font-family:var(--mono);
+  outline:none;transition:border-color .2s
+}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+
+.color-info-popup{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;z-index:100;min-width:260px;box-shadow:0 8px 32px rgba(0,0,0,0.5)}
+.color-info-popup .big-swatch{width:100%;height:80px;border-radius:var(--radius-sm);margin-bottom:12px}
+.color-info-popup .info-row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:13px;padding:4px 0;color:var(--text2)}
+.color-info-popup .info-row code{color:var(--text);cursor:pointer}
+.color-info-popup .info-row code:hover{color:var(--accent)}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:99}
+
+footer{text-align:center;padding:24px;color:var(--text2);font-size:13px;border-top:1px solid var(--border);margin-top:32px}
+
+@media(max-width:768px){.container{padding:0 12px}.palette-grid{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}}
+@media(max-width:500px){.card{padding:16px}.controls{flex-direction:column;align-items:stretch}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Color Palette From Image</h1>
+  <p>Extract stunning color palettes from any image — drag, drop, discover</p>
+</header>
+
+<div class="container">
+
+  <div class="card">
+    <div class="drop-zone" id="dropZone">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+      <p>Drop an image here or click to browse</p>
+      <p class="or">PNG, JPG, GIF, WebP — processed locally in your browser</p>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+    <div id="imagePreview" style="display:none">
+      <div class="uploaded-img-wrap">
+        <canvas id="previewCanvas" style="display:none"></canvas>
+        <img id="previewImg" alt="Uploaded image">
+        <button class="clear-btn" id="clearImage">&times;</button>
+      </div>
+    </div>
+
+    <div class="controls" id="extractControls" style="display:none">
+      <label>Colors:</label>
+      <input type="range" id="colorCount" min="3" max="24" value="8" step="1">
+      <span class="count-badge" id="countBadge">8</span>
+      <label>Sort:</label>
+      <select id="sortMode">
+        <option value="frequency">Frequency</option>
+        <option value="brightness">Brightness</option>
+        <option value="hue">Hue</option>
+        <option value="saturation">Saturation</option>
+      </select>
+      <button class="btn btn-primary btn-sm" id="extractBtn">Extract</button>
+    </div>
+  </div>
+
+  <div class="card" id="paletteCard" style="display:none">
+    <h3 style="font-size:14px;color:var(--text2);margin-bottom:12px">Extracted Palette</h3>
+    <div class="palette-grid" id="paletteGrid"></div>
+
+    <div class="export-btns">
+      <button class="btn btn-outline btn-sm" data-export="css">Export CSS</button>
+      <button class="btn btn-outline btn-sm" data-export="scss">Export SCSS</button>
+      <button class="btn btn-outline btn-sm" data-export="tailwind">Export Tailwind</button>
+      <button class="btn btn-outline btn-sm" data-export="ase">ASE File</button>
+      <button class="btn btn-success btn-sm" id="savePaletteBtn">Save Palette</button>
+    </div>
+
+    <div class="harmony-section" id="harmonySection">
+      <h3>Color Harmonies (based on dominant color)</h3>
+      <div id="harmonyComplementary"></div>
+      <div id="harmonyTriadic"></div>
+      <div id="harmonyAnalogous"></div>
+    </div>
+  </div>
+
+  <div class="card" id="savedCard">
+    <h3 style="font-size:14px;color:var(--text2);margin-bottom:8px">Saved Palettes</h3>
+    <div class="saved-list" id="savedList">
+      <p style="color:var(--text2);font-size:13px">No saved palettes yet</p>
+    </div>
+  </div>
+</div>
+
+<footer>Color Palette From Image &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+
+<div class="overlay" id="overlay" style="display:none"></div>
+<div class="color-info-popup" id="colorPopup" style="display:none"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+const esc = s => {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+};
+
+function toast(msg, type = 'success') {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--surface)';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2000);
+}
+
+let currentPalette = [];
+let currentImgData = null;
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function hexToRgb(hex) {
+  const m = hex.match(/^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i);
+  return m ? [parseInt(m[1],16), parseInt(m[2],16), parseInt(m[3],16)] : [0,0,0];
+}
+
+function rgbToHsl(r, g, b) {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  let h = 0, s = 0, l = (max + min) / 2;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    switch (max) {
+      case r: h = ((g - b) / d + (g < b ? 6 : 0)) / 6; break;
+      case g: h = ((b - r) / d + 2) / 6; break;
+      case b: h = ((r - g) / d + 4) / 6; break;
+    }
+  }
+  return [Math.round(h * 360), Math.round(s * 100), Math.round(l * 100)];
+}
+
+function hslToRgb(h, s, l) {
+  h /= 360; s /= 100; l /= 100;
+  const hue2rgb = (p, q, t) => {
+    if (t < 0) t += 1; if (t > 1) t -= 1;
+    if (t < 1/6) return p + (q - p) * 6 * t;
+    if (t < 1/2) return q;
+    if (t < 2/3) return p + (q - p) * (2/3 - t) * 6;
+    return p;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  return [Math.round(hue2rgb(p, q, h + 1/3) * 255), Math.round(hue2rgb(p, q, h) * 255), Math.round(hue2rgb(p, q, h - 1/3) * 255)];
+}
+
+function colorDistance(c1, c2) {
+  const rmean = (c1[0] + c2[0]) / 2;
+  const dr = c1[0] - c2[0], dg = c1[1] - c2[1], db = c1[2] - c2[2];
+  return Math.sqrt((2 + rmean / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rmean) / 256) * db * db);
+}
+
+function extractColors(imgData, count) {
+  const data = imgData.data;
+  const pixels = [];
+  const step = Math.max(1, Math.floor(data.length / 4 / 50000));
+  for (let i = 0; i < data.length; i += 4 * step) {
+    pixels.push([data[i], data[i + 1], data[i + 2]]);
+  }
+
+  const buckets = [];
+  const threshold = 50;
+
+  for (const px of pixels) {
+    let found = false;
+    for (const bucket of buckets) {
+      if (colorDistance(px, bucket.color) < threshold) {
+        bucket.count++;
+        bucket.color[0] = Math.round((bucket.color[0] * (bucket.count - 1) + px[0]) / bucket.count);
+        bucket.color[1] = Math.round((bucket.color[1] * (bucket.count - 1) + px[1]) / bucket.count);
+        bucket.color[2] = Math.round((bucket.color[2] * (bucket.count - 1) + px[2]) / bucket.count);
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      buckets.push({ color: [...px], count: 1 });
+    }
+  }
+
+  buckets.sort((a, b) => b.count - a.count);
+  return buckets.slice(0, count).map(b => ({
+    hex: rgbToHex(...b.color),
+    rgb: b.color,
+    hsl: rgbToHsl(...b.color),
+    count: b.count
+  }));
+}
+
+function sortPalette(palette, mode) {
+  const sorted = [...palette];
+  switch (mode) {
+    case 'brightness':
+      sorted.sort((a, b) => (b.rgb[0] * 0.299 + b.rgb[1] * 0.587 + b.rgb[2] * 0.114) - (a.rgb[0] * 0.299 + a.rgb[1] * 0.587 + a.rgb[2] * 0.114));
+      break;
+    case 'hue':
+      sorted.sort((a, b) => a.hsl[0] - b.hsl[0]);
+      break;
+    case 'saturation':
+      sorted.sort((a, b) => b.hsl[1] - a.hsl[1]);
+      break;
+    default:
+      break;
+  }
+  return sorted;
+}
+
+function renderPalette(palette) {
+  const grid = $('paletteGrid');
+  grid.innerHTML = palette.map((c, i) => `
+    <div class="swatch" data-index="${i}" style="cursor:pointer">
+      <div class="swatch-color" style="background:${c.hex}">
+        <span class="hex-label">${(c.count / Math.max(...palette.map(p=>p.count)) * 100).toFixed(0)}%</span>
+      </div>
+      <div class="swatch-info">
+        <div class="swatch-hex">${c.hex}</div>
+        <div class="swatch-rgb">rgb(${c.rgb.join(',')})</div>
+      </div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.swatch').forEach(el => {
+    el.addEventListener('click', () => showColorDetail(parseInt(el.dataset.index)));
+  });
+}
+
+function showColorDetail(index) {
+  const c = currentPalette[index];
+  const popup = $('colorPopup');
+  popup.innerHTML = `
+    <div class="big-swatch" style="background:${c.hex}"></div>
+    <div class="info-row"><span>HEX</span><code data-copy="${c.hex}">${c.hex}</code></div>
+    <div class="info-row"><span>RGB</span><code data-copy="rgb(${c.rgb.join(', ')})">rgb(${c.rgb.join(', ')})</code></div>
+    <div class="info-row"><span>HSL</span><code data-copy="hsl(${c.hsl[0]}, ${c.hsl[1]}%, ${c.hsl[2]}%)">hsl(${c.hsl[0]}, ${c.hsl[1]}%, ${c.hsl[2]}%)</code></div>
+    <button class="btn btn-outline btn-sm" style="margin-top:12px;width:100%" id="closePopup">Close</button>
+  `;
+  popup.style.display = 'block';
+  $('overlay').style.display = 'block';
+
+  popup.querySelectorAll('code[data-copy]').forEach(code => {
+    code.addEventListener('click', () => {
+      navigator.clipboard.writeText(code.dataset.copy).then(() => toast('Copied: ' + code.dataset.copy));
+    });
+  });
+  $('closePopup').addEventListener('click', closePopup);
+}
+
+function closePopup() {
+  $('colorPopup').style.display = 'none';
+  $('overlay').style.display = 'none';
+}
+
+$('overlay').addEventListener('click', closePopup);
+
+function renderHarmonies(baseColor) {
+  const [h, s, l] = baseColor.hsl;
+
+  const complementary = [(h + 180) % 360];
+  $('harmonyComplementary').innerHTML = `
+    <span style="font-size:12px;color:var(--text2);margin-right:8px">Complementary:</span>
+    <div class="harmony-row">
+      <div class="harmony-chip" style="background:hsl(${h},${s}%,${l}%)" data-hex="${baseColor.hex}"></div>
+      ${complementary.map(ch => {
+        const rgb = hslToRgb(ch, s, l);
+        const hex = rgbToHex(...rgb);
+        return `<div class="harmony-chip" style="background:${hex}" data-hex="${hex}"></div>`;
+      }).join('')}
+    </div>`;
+
+  const triadic = [(h + 120) % 360, (h + 240) % 360];
+  $('harmonyTriadic').innerHTML = `
+    <span style="font-size:12px;color:var(--text2);margin-right:8px">Triadic:</span>
+    <div class="harmony-row">
+      <div class="harmony-chip" style="background:hsl(${h},${s}%,${l}%)" data-hex="${baseColor.hex}"></div>
+      ${triadic.map(ch => {
+        const rgb = hslToRgb(ch, s, l);
+        const hex = rgbToHex(...rgb);
+        return `<div class="harmony-chip" style="background:${hex}" data-hex="${hex}"></div>`;
+      }).join('')}
+    </div>`;
+
+  const analogous = [(h - 30 + 360) % 360, (h + 30) % 360];
+  $('harmonyAnalogous').innerHTML = `
+    <span style="font-size:12px;color:var(--text2);margin-right:8px">Analogous:</span>
+    <div class="harmony-row">
+      ${analogous.map(ch => {
+        const rgb = hslToRgb(ch, s, l);
+        const hex = rgbToHex(...rgb);
+        return `<div class="harmony-chip" style="background:${hex}" data-hex="${hex}"></div>`;
+      }).join('')}
+      <div class="harmony-chip" style="background:hsl(${h},${s}%,${l}%)" data-hex="${baseColor.hex}"></div>
+    </div>`;
+
+  document.querySelectorAll('.harmony-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const hex = chip.dataset.hex;
+      navigator.clipboard.writeText(hex).then(() => toast('Copied: ' + hex));
+    });
+  });
+}
+
+function doExtract() {
+  if (!currentImgData) return;
+  const count = parseInt($('colorCount').value);
+  const palette = extractColors(currentImgData, count);
+  const sortMode = $('sortMode').value;
+  currentPalette = sortPalette(palette, sortMode);
+  renderPalette(currentPalette);
+  $('paletteCard').style.display = 'block';
+  if (currentPalette.length > 0) {
+    renderHarmonies(currentPalette[0]);
+  }
+}
+
+function loadImage(file) {
+  if (!file.type.match(/image\/(png|jpeg|gif|webp)/)) {
+    toast('Please upload an image file (PNG, JPG, GIF, WebP)', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = $('previewImg');
+    img.src = e.target.result;
+    img.onload = () => {
+      const canvas = $('previewCanvas');
+      const maxDim = 800;
+      let w = img.naturalWidth, h = img.naturalHeight;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio); h = Math.round(h * ratio);
+      }
+      canvas.width = w; canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      currentImgData = ctx.getImageData(0, 0, w, h);
+      img.style.display = 'block';
+      $('imagePreview').style.display = 'block';
+      $('extractControls').style.display = 'flex';
+      $('dropZone').style.display = 'none';
+      doExtract();
+    };
+  };
+  reader.readAsDataURL(file);
+}
+
+$('dropZone').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', (e) => {
+  if (e.target.files[0]) loadImage(e.target.files[0]);
+});
+
+$('dropZone').addEventListener('dragover', (e) => { e.preventDefault(); $('dropZone').classList.add('drag-over'); });
+$('dropZone').addEventListener('dragleave', () => $('dropZone').classList.remove('drag-over'));
+$('dropZone').addEventListener('drop', (e) => {
+  e.preventDefault();
+  $('dropZone').classList.remove('drag-over');
+  if (e.dataTransfer.files[0]) loadImage(e.dataTransfer.files[0]);
+});
+
+$('clearImage').addEventListener('click', () => {
+  currentImgData = null;
+  currentPalette = [];
+  $('previewImg').src = '';
+  $('previewCanvas').width = 0;
+  $('previewCanvas').height = 0;
+  $('imagePreview').style.display = 'none';
+  $('extractControls').style.display = 'none';
+  $('paletteCard').style.display = 'none';
+  $('dropZone').style.display = 'block';
+  $('paletteGrid').innerHTML = '';
+});
+
+$('colorCount').addEventListener('input', () => {
+  $('countBadge').textContent = $('colorCount').value;
+});
+
+$('extractBtn').addEventListener('click', doExtract);
+$('sortMode').addEventListener('change', doExtract);
+
+document.querySelectorAll('[data-export]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const format = btn.dataset.export;
+    if (currentPalette.length === 0) { toast('No palette to export', 'error'); return; }
+    let output = '';
+    switch (format) {
+      case 'css':
+        output = ':root {\n' + currentPalette.map((c, i) => `  --color-${i + 1}: ${c.hex};`).join('\n') + '\n}';
+        break;
+      case 'scss':
+        output = currentPalette.map((c, i) => `$color-${i + 1}: ${c.hex};`).join('\n');
+        break;
+      case 'tailwind':
+        output = "module.exports = {\n  theme: {\n    extend: {\n      colors: {\n" +
+          currentPalette.map((c, i) => `        'palette-${i + 1}': '${c.hex}',`).join('\n') +
+          '\n      }\n    }\n  }\n}';
+        break;
+      case 'ase':
+        output = generateASE(currentPalette);
+        break;
+    }
+    if (format === 'ase') {
+      const blob = new Blob([output], { type: 'application/octet-stream' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'palette.ase';
+      a.click(); URL.revokeObjectURL(url);
+      toast('Downloaded palette.ase');
+    } else {
+      navigator.clipboard.writeText(output).then(() => toast('Copied to clipboard!'));
+    }
+  });
+});
+
+function generateASE(palette) {
+  const count = palette.length;
+  let buf = new ArrayBuffer(12 + count * (2 + 2 + 4 + 4 + 3 + 4 + 2));
+  const view = new DataView(buf);
+  let off = 0;
+  view.setUint32(off, 0x41534546, false); off += 4;
+  view.setUint16(off, 1, false); off += 2;
+  view.setUint16(off, 0x0001, false); off += 2;
+  view.setUint32(off, count, false); off += 4;
+  for (const c of palette) {
+    view.setUint16(off, 1, false); off += 2;
+    const nameBytes = new TextEncoder().encode(c.hex);
+    view.setUint16(off, nameBytes.length + 1, false); off += 2;
+    for (let i = 0; i < nameBytes.length; i++) { view.setUint8(off++, nameBytes[i]); }
+    view.setUint8(off++, 0);
+    view.setUint32(off, 0, false); off += 4;
+    view.setFloat32(off, c.rgb[0] / 255, false); off += 4;
+    view.setFloat32(off, c.rgb[1] / 255, false); off += 4;
+    view.setFloat32(off, c.rgb[2] / 255, false); off += 4;
+    view.setUint16(off, 0, false); off += 2;
+  }
+  return new Uint8Array(buf);
+}
+
+$('savePaletteBtn').addEventListener('click', () => {
+  if (currentPalette.length === 0) { toast('No palette to save', 'error'); return; }
+  const palettes = JSON.parse(localStorage.getItem('cpfi_palettes') || '[]');
+  const name = 'Palette ' + (palettes.length + 1);
+  palettes.push({ name, colors: currentPalette.map(c => c.hex), date: Date.now() });
+  localStorage.setItem('cpfi_palettes', JSON.stringify(palettes));
+  toast('Palette saved!');
+  renderSaved();
+});
+
+function renderSaved() {
+  const palettes = JSON.parse(localStorage.getItem('cpfi_palettes') || '[]');
+  const list = $('savedList');
+  if (palettes.length === 0) {
+    list.innerHTML = '<p style="color:var(--text2);font-size:13px">No saved palettes yet</p>';
+    return;
+  }
+  list.innerHTML = palettes.map((p, i) => `
+    <div class="saved-item">
+      <div class="mini-palette">
+        ${p.colors.slice(0, 8).map(c => `<span style="background:${c}"></span>`).join('')}
+      </div>
+      <div class="saved-name">${esc(p.name)}</div>
+      <div class="saved-item-actions">
+        <button class="btn btn-outline btn-sm saved-load-btn" data-index="${i}">Load</button>
+        <button class="btn btn-danger btn-sm saved-del-btn" data-index="${i}">Del</button>
+      </div>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.saved-load-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = parseInt(btn.dataset.index);
+      const palettes = JSON.parse(localStorage.getItem('cpfi_palettes') || '[]');
+      const p = palettes[i];
+      currentPalette = p.colors.map(hex => ({
+        hex,
+        rgb: hexToRgb(hex),
+        hsl: rgbToHsl(...hexToRgb(hex)),
+        count: 1
+      }));
+      renderPalette(currentPalette);
+      $('paletteCard').style.display = 'block';
+      if (currentPalette.length > 0) renderHarmonies(currentPalette[0]);
+      toast('Loaded: ' + p.name);
+    });
+  });
+
+  list.querySelectorAll('.saved-del-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = parseInt(btn.dataset.index);
+      const palettes = JSON.parse(localStorage.getItem('cpfi_palettes') || '[]');
+      const name = palettes[i].name;
+      palettes.splice(i, 1);
+      localStorage.setItem('cpfi_palettes', JSON.stringify(palettes));
+      renderSaved();
+      toast('Deleted: ' + name);
+    });
+  });
+}
+
+renderSaved();
+</script>
+</body>
+</html>

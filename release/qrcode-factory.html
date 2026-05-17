@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Code Factory — Advanced QR Generator</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236;
+  --border: #1e3a5f; --text: #e2e8f0; --text2: #94a3b8;
+  --accent: #3b82f6; --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:900px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+input[type="text"],input[type="url"],textarea,select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);outline:none;resize:vertical}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:80px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#2563eb}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+
+.preview-area{text-align:center;padding:20px}
+.preview-area canvas{border-radius:8px;max-width:100%}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:12px}
+.control-group{display:flex;flex-direction:column;gap:4px}
+.control-group label{font-size:12px;color:var(--text2);text-transform:uppercase}
+.control-group input[type="color"]{width:100%;height:36px;background:var(--bg);border:1px solid var(--border);border-radius:6px;cursor:pointer;padding:2px}
+.control-group input[type="range"]{width:100%}
+
+.color-presets{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.color-preset{width:28px;height:28px;border-radius:6px;cursor:pointer;border:2px solid transparent;transition:all .15s}
+.color-preset:hover{border-color:var(--accent);transform:scale(1.1)}
+.color-preset.active{border-color:var(--text)}
+
+.logo-section{margin-top:12px;padding:12px;background:var(--bg);border-radius:8px}
+.logo-section label{font-size:12px;color:var(--text2);display:block;margin-bottom:4px}
+
+.batch-section{margin-top:12px}
+.batch-item{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg);border-radius:8px;margin-bottom:6px}
+.batch-item span{flex:1;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.batch-item .remove-btn{background:none;border:none;color:var(--text2);cursor:pointer;font-size:16px}
+.batch-item .remove-btn:hover{color:var(--red)}
+
+.history-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px;margin-top:12px}
+.history-item{text-align:center;padding:8px;background:var(--bg);border-radius:8px;border:1px solid var(--border);cursor:pointer;transition:all .15s}
+.history-item:hover{border-color:var(--accent)}
+.history-item canvas{width:100%;border-radius:4px}
+.history-item .label{font-size:11px;color:var(--text2);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.tabs{display:flex;gap:2px;margin-bottom:16px;background:var(--bg);border-radius:8px;padding:4px}
+.tab{padding:8px 16px;border-radius:6px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:13px;font-family:var(--font);transition:all .15s}
+.tab.active{background:var(--accent);color:#fff}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>QR Code Factory</h1>
+  <p>Advanced QR code generator — colors, logos, batch export</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('single')">Single QR</button>
+      <button class="tab" onclick="switchTab('batch')">Batch Generate</button>
+    </div>
+
+    <div id="tabSingle">
+      <div class="row">
+        <input type="text" id="qrText" placeholder="Enter URL, text, or any data..." style="flex:3" oninput="liveGenerate()">
+        <button class="btn btn-primary" onclick="generateQR()" style="flex:1;white-space:nowrap">Generate</button>
+      </div>
+
+      <div class="controls">
+        <div class="control-group">
+          <label>Size</label>
+          <input type="range" id="qrSize" min="128" max="512" value="256" step="16" oninput="liveGenerate()">
+          <span style="font-size:11px;color:var(--text2);text-align:center" id="sizeLabel">256px</span>
+        </div>
+        <div class="control-group">
+          <label>Error Correction</label>
+          <select id="qrEC" onchange="liveGenerate()">
+            <option value="L">Low (7%)</option>
+            <option value="M" selected>Medium (15%)</option>
+            <option value="Q">Quartile (25%)</option>
+            <option value="H">High (30%)</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label>Foreground</label>
+          <input type="color" id="qrFg" value="#000000" oninput="liveGenerate()">
+        </div>
+        <div class="control-group">
+          <label>Background</label>
+          <input type="color" id="qrBg" value="#ffffff" oninput="liveGenerate()">
+        </div>
+      </div>
+
+      <div style="margin-top:8px">
+        <span style="font-size:11px;color:var(--text2)">Quick Colors:</span>
+        <div class="color-presets" id="colorPresets">
+          <div class="color-preset active" style="background:#000" data-fg="#000000" data-bg="#ffffff" onclick="setPreset(this)"></div>
+          <div class="color-preset" style="background:var(--accent)" data-fg="#ffffff" data-bg="#3b82f6" onclick="setPreset(this)"></div>
+          <div class="color-preset" style="background:linear-gradient(135deg,#a78bfa,#8b5cf6)" data-fg="#ffffff" data-bg="#8b5cf6" onclick="setPreset(this)"></div>
+          <div class="color-preset" style="background:linear-gradient(135deg,#22c55e,#10b981)" data-fg="#ffffff" data-bg="#10b981" onclick="setPreset(this)"></div>
+          <div class="color-preset" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" data-fg="#ffffff" data-bg="#ef4444" onclick="setPreset(this)"></div>
+          <div class="color-preset" style="background:linear-gradient(135deg,#ec4899,#8b5cf6)" data-fg="#ffffff" data-bg="#ec4899" onclick="setPreset(this)"></div>
+        </div>
+      </div>
+
+      <div class="logo-section">
+        <label>Logo Overlay (optional PNG/SVG)</label>
+        <div class="row">
+          <input type="file" id="logoFile" accept="image/png,image/svg+xml" onchange="handleLogo(event)" style="flex:3">
+          <button class="btn btn-outline btn-sm" onclick="clearLogo()" style="flex:1;white-space:nowrap">Clear Logo</button>
+        </div>
+      </div>
+
+      <div class="preview-area" id="previewArea">
+        <canvas id="qrCanvas"></canvas>
+        <p style="color:var(--text2);font-size:13px;margin-top:8px">Enter content to generate a QR code</p>
+      </div>
+
+      <div class="row" style="margin-top:12px" id="downloadBtns" hidden>
+        <button class="btn btn-primary" onclick="downloadQR('png')">Download PNG</button>
+        <button class="btn btn-outline" onclick="downloadQR('svg')">Download SVG</button>
+        <button class="btn btn-outline" onclick="copyQR()">Copy to Clipboard</button>
+      </div>
+    </div>
+
+    <div id="tabBatch" style="display:none">
+      <div class="row">
+        <textarea id="batchInput" placeholder="Paste URLs or text — one per line&#10;https://example.com&#10;https://github.com&#10;hello@email.com" style="flex:3"></textarea>
+        <div style="flex:1;display:flex;flex-direction:column;gap:8px">
+          <button class="btn btn-primary" onclick="generateBatch()">Generate All</button>
+          <button class="btn btn-outline" onclick="downloadAllZip()">Download All (PNG)</button>
+        </div>
+      </div>
+      <div class="history-grid" id="batchResults"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>History</h2>
+    <button class="btn btn-outline btn-sm" onclick="clearHistory()" style="margin-bottom:8px">Clear History</button>
+    <div class="history-grid" id="historyGrid">
+      <p style="color:var(--text2);font-size:13px;grid-column:1/-1">Generated QR codes will appear here</p>
+    </div>
+  </div>
+</div>
+<footer>Powered by DevStore &copy; 2026 — $4 lifetime tool</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js">
+</script>
+<script>
+let currentTab = 'single';
+let logoData = null;
+let history = [];
+let batchResults = [];
+
+(function loadHistory() {
+  try { history = JSON.parse(localStorage.getItem('qrf_history') || '[]'); } catch(e) { history = []; }
+})();
+function saveHistory() { localStorage.setItem('qrf_history', JSON.stringify(history.slice(0, 50))); }
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (i===0 && tab==='single') || (i===1 && tab==='batch')));
+  $('tabSingle').style.display = tab === 'single' ? 'block' : 'none';
+  $('tabBatch').style.display = tab === 'batch' ? 'block' : 'none';
+}
+
+function $(id){return document.getElementById(id)}
+
+function liveGenerate() {
+  clearTimeout(liveGenerate._t);
+  liveGenerate._t = setTimeout(generateQR, 300);
+}
+
+async function generateQR() {
+  const text = $('qrText').value.trim();
+  if (!text) {
+    const canvas = $('qrCanvas');
+    canvas.width = 0; canvas.height = 0;
+    $('downloadBtns').hidden = true;
+    return;
+  }
+
+  const size = parseInt($('qrSize').value) || 256;
+  $('sizeLabel').textContent = size + 'px';
+  const fg = $('qrFg').value;
+  const bg = $('qrBg').value;
+  const ec = $('qrEC').value;
+
+  const canvas = $('qrCanvas');
+  try {
+    await QRCode.toCanvas(canvas, text, {
+      width: size,
+      margin: 2,
+      color: { dark: fg, light: bg },
+      errorCorrectionLevel: ec
+    });
+
+    if (logoData) {
+      drawLogo(canvas);
+    }
+
+    $('downloadBtns').hidden = false;
+  } catch(e) {
+    toast('Failed to generate QR: ' + e.message, 'error');
+  }
+}
+
+function drawLogo(canvas) {
+  const ctx = canvas.getContext('2d');
+  const logoSize = canvas.width * 0.2;
+  const x = (canvas.width - logoSize) / 2;
+  const y = (canvas.height - logoSize) / 2;
+
+  // White background for logo
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(x - 4, y - 4, logoSize + 8, logoSize + 8);
+  ctx.drawImage(logoData, x, y, logoSize, logoSize);
+}
+
+function setPreset(el) {
+  document.querySelectorAll('.color-preset').forEach(p => p.classList.remove('active'));
+  el.classList.add('active');
+  $('qrFg').value = el.dataset.fg;
+  $('qrBg').value = el.dataset.bg;
+  liveGenerate();
+}
+
+function handleLogo(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(ev) {
+    const img = new Image();
+    img.onload = function() {
+      if (img.width > 256 || img.height > 256) {
+        toast('Logo should be under 256x256px for best results');
+      }
+      logoData = img;
+      generateQR();
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearLogo() {
+  logoData = null;
+  $('logoFile').value = '';
+  generateQR();
+  toast('Logo removed');
+}
+
+function downloadQR(format) {
+  const canvas = $('qrCanvas');
+  if (!canvas.width) return toast('Generate a QR code first', 'error');
+
+  let url, filename;
+  if (format === 'png') {
+    url = canvas.toDataURL('image/png');
+    filename = 'qrcode.png';
+  } else {
+    // SVG — regenerate as SVG
+    const text = $('qrText').value.trim();
+    const fg = $('qrFg').value;
+    const bg = $('qrBg').value;
+    QRCode.toString(text, {
+      type: 'svg',
+      color: { dark: fg, light: bg },
+      errorCorrectionLevel: $('qrEC').value
+    }).then(svg => {
+      const blob = new Blob([svg], {type:'image/svg+xml'});
+      triggerDownload(URL.createObjectURL(blob), 'qrcode.svg');
+    }).catch(() => toast('SVG export failed', 'error'));
+    return;
+  }
+  triggerDownload(url, filename);
+  addToHistory($('qrText').value.trim(), url);
+}
+
+function triggerDownload(url, filename) {
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+}
+
+function copyQR() {
+  const canvas = $('qrCanvas');
+  if (!canvas.width) return toast('Nothing to copy', 'error');
+  canvas.toBlob(blob => {
+    navigator.clipboard.write([new ClipboardItem({'image/png': blob})])
+      .then(() => toast('QR copied to clipboard'))
+      .catch(() => toast('Copy failed', 'error'));
+  });
+}
+
+function addToHistory(text, dataUrl) {
+  history.unshift({ text: text.substring(0, 100), dataUrl, time: Date.now() });
+  saveHistory();
+  renderHistory();
+}
+
+function renderHistory() {
+  const grid = $('historyGrid');
+  if (history.length === 0) {
+    grid.innerHTML = '<p style="color:var(--text2);font-size:13px;grid-column:1/-1">Generated QR codes will appear here</p>';
+    return;
+  }
+  grid.innerHTML = history.map((h,i) => `
+    <div class="history-item" onclick="loadFromHistory(${i})">
+      <img src="${h.dataUrl}" alt="QR" style="width:100%;border-radius:4px">
+      <div class="label">${esc(h.text).substring(0, 20)}</div>
+    </div>`).join('');
+}
+
+function loadFromHistory(i) {
+  const h = history[i];
+  $('qrText').value = h.text;
+  generateQR().then(() => toast('Loaded from history'));
+}
+
+function clearHistory() {
+  history = [];
+  saveHistory();
+  renderHistory();
+  toast('History cleared');
+}
+
+async function generateBatch() {
+  const lines = $('batchInput').value.trim().split('\n').filter(l => l.trim());
+  if (lines.length === 0) return toast('Enter at least one line of text', 'error');
+  if (lines.length > 20) return toast('Max 20 items per batch', 'error');
+
+  batchResults = [];
+  $('batchResults').innerHTML = '<p style="color:var(--text2);grid-column:1/-1">Generating...</p>';
+
+  const size = parseInt($('qrSize').value) || 256;
+  const fg = $('qrFg').value;
+  const bg = $('qrBg').value;
+  const ec = $('qrEC').value;
+
+  for (const line of lines) {
+    const canvas = document.createElement('canvas');
+    await QRCode.toCanvas(canvas, line.trim(), {
+      width: 200,
+      margin: 1,
+      color: { dark: fg, light: bg },
+      errorCorrectionLevel: ec
+    });
+    batchResults.push({ text: line.trim(), dataUrl: canvas.toDataURL('image/png') });
+  }
+
+  $('batchResults').innerHTML = batchResults.map((r,i) => `
+    <div class="history-item">
+      <img src="${r.dataUrl}" alt="QR" style="width:100%;border-radius:4px">
+      <div class="label">${esc(r.text).substring(0, 25)}</div>
+      <button class="btn btn-outline btn-sm" style="margin-top:4px;width:100%" onclick="downloadSingleBatch(${i})">Save</button>
+    </div>`).join('');
+
+  batchResults.forEach(r => addToHistory(r.text, r.dataUrl));
+  toast(`Generated ${batchResults.length} QR codes`);
+}
+
+function downloadSingleBatch(i) {
+  triggerDownload(batchResults[i].dataUrl, `qrcode-${i+1}.png`);
+}
+
+function downloadAllZip() {
+  if (batchResults.length === 0) return toast('Generate batch first', 'error');
+  batchResults.forEach((r,i) => {
+    setTimeout(() => triggerDownload(r.dataUrl, `qrcode-${i+1}.png`), i * 200);
+  });
+  toast(`Downloading ${batchResults.length} QR codes...`);
+}
+
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function toast(msg, type='success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type==='error'?'var(--red)':'var(--green)';
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2500);
+}
+
+renderHistory();
+</script>
+</body>
+</html>

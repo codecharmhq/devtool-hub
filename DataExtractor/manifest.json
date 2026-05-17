@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "One-Click Data Extractor",
+  "version": "1.0.0",
+  "description": "网页数据一键提取器 - 点击元素，智能识别相似结构并批量提取为 CSV/JSON",
+  "permissions": [
+    "activeTab",
+    "storage",
+    "downloads",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Data Extractor"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

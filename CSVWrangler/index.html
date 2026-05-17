@@ -1,0 +1,2416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CSV Wrangler - Data Cleaning Tool</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root {
+  --bg-primary: #1e1e1e;
+  --bg-secondary: #252526;
+  --bg-tertiary: #2d2d2d;
+  --bg-hover: #333333;
+  --bg-active: #37373d;
+  --bg-input: #3c3c3c;
+  --border-color: #3c3c3c;
+  --border-focus: #007acc;
+  --text-primary: #cccccc;
+  --text-secondary: #999999;
+  --text-muted: #6e6e6e;
+  --accent: #007acc;
+  --accent-hover: #1a8ad4;
+  --accent-light: #264f78;
+  --danger: #f44747;
+  --danger-hover: #d73a3a;
+  --success: #4ec9b0;
+  --warning: #cca700;
+  --header-bg: #333333;
+  --row-even: #1e1e1e;
+  --row-odd: #252526;
+  --row-hover: #2a2d2e;
+  --scrollbar-bg: #1e1e1e;
+  --scrollbar-thumb: #424242;
+  --scrollbar-thumb-hover: #4f4f4f;
+  --font-mono: 'Consolas', 'Courier New', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --sidebar-width: 320px;
+  --status-height: 32px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 16px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  z-index: 10;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.header-logo svg {
+  width: 28px;
+  height: 28px;
+}
+.header-logo h1 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  letter-spacing: -0.3px;
+}
+.header-logo .tagline {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-color);
+}
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pricing-btn {
+  padding: 5px 16px;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition: all .15s;
+}
+.pricing-btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--text-muted);
+}
+.pricing-btn.pro {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.pricing-btn.pro:hover {
+  background: var(--accent-hover);
+}
+
+/* Main Layout */
+.main-layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+/* Sidebar */
+.sidebar {
+  width: var(--sidebar-width);
+  min-width: var(--sidebar-width);
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+.sidebar-tab {
+  flex: 1;
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all .15s;
+  background: none;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+}
+.sidebar-tab:hover { color: var(--text-primary); }
+.sidebar-tab.active {
+  color: var(--text-primary);
+  border-bottom-color: var(--accent);
+}
+
+.sidebar-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+.sidebar-content::-webkit-scrollbar { width: 6px; }
+.sidebar-content::-webkit-scrollbar-track { background: transparent; }
+.sidebar-content::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 3px; }
+.sidebar-content::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+/* Upload Zone */
+.upload-zone {
+  border: 2px dashed var(--border-color);
+  border-radius: 8px;
+  padding: 32px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all .2s;
+  margin-bottom: 12px;
+}
+.upload-zone:hover,
+.upload-zone.dragover {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+.upload-zone .icon {
+  font-size: 32px;
+  margin-bottom: 8px;
+  opacity: .6;
+}
+.upload-zone .text {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.upload-zone .subtext {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.upload-zone input[type="file"] { display: none; }
+
+/* File info */
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  border-radius: 4px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+.file-info .name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+}
+.file-info .size {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.file-info .remove-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 4px;
+  border-radius: 3px;
+}
+.file-info .remove-btn:hover { color: var(--danger); background: rgba(244,71,71,.1); }
+
+/* Operation groups */
+.op-group {
+  margin-bottom: 12px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+.op-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 13px;
+  font-weight: 500;
+  transition: background .15s;
+}
+.op-group-header:hover { background: var(--bg-hover); }
+.op-group-header .arrow {
+  transition: transform .2s;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.op-group-header .arrow.open { transform: rotate(90deg); }
+.op-group-body {
+  padding: 12px;
+  border-top: 1px solid var(--border-color);
+  display: none;
+}
+.op-group-body.open { display: block; }
+
+/* Form elements */
+.sidebar label {
+  display: block;
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+}
+.sidebar select,
+.sidebar input[type="text"],
+.sidebar input[type="number"] {
+  width: 100%;
+  padding: 6px 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  outline: none;
+  transition: border-color .15s;
+}
+.sidebar select:focus,
+.sidebar input:focus { border-color: var(--border-focus); }
+.sidebar select { cursor: pointer; }
+.sidebar .form-row {
+  margin-bottom: 8px;
+}
+.sidebar .form-row:last-child { margin-bottom: 0; }
+.sidebar .form-row-inline {
+  display: flex;
+  gap: 6px;
+  align-items: flex-end;
+}
+.sidebar .form-row-inline > * { flex: 1; }
+
+/* Buttons */
+.btn {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+  font-family: var(--font-sans);
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-primary:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+.btn-danger:hover { background: var(--danger-hover); }
+.btn-secondary {
+  background: var(--bg-input);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+}
+.btn-secondary:hover { background: var(--bg-hover); }
+.btn-sm { padding: 4px 10px; font-size: 11px; }
+.btn-block { width: 100%; }
+.btn-group {
+  display: flex;
+  gap: 6px;
+}
+.btn-group .btn { flex: 1; }
+
+/* Undo / Redo bar */
+.undo-bar {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  margin-bottom: 12px;
+  align-items: center;
+}
+.undo-bar .label {
+  font-size: 11px;
+  color: var(--text-muted);
+  flex: 1;
+}
+.undo-bar .btn { padding: 4px 10px; font-size: 11px; }
+
+/* History list */
+.history-list {
+  max-height: 200px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+.history-list::-webkit-scrollbar { width: 4px; }
+.history-list::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+  border-left: 2px solid transparent;
+  transition: all .15s;
+}
+.history-item.current {
+  color: var(--text-primary);
+  border-left-color: var(--accent);
+}
+.history-item .op-name { flex: 1; }
+.history-item .op-time { color: var(--text-muted); font-size: 10px; }
+
+/* Content panel */
+.content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Empty state */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  gap: 12px;
+}
+.empty-state .icon { font-size: 48px; opacity: .4; }
+.empty-state .text { font-size: 16px; }
+.empty-state .subtext { font-size: 13px; }
+
+/* Table container */
+.table-container {
+  flex: 1;
+  overflow: auto;
+  position: relative;
+}
+.table-container::-webkit-scrollbar { width: 8px; height: 8px; }
+.table-container::-webkit-scrollbar-track { background: var(--scrollbar-bg); }
+.table-container::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+.table-container::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
+
+table.data-table {
+  border-collapse: collapse;
+  width: max-content;
+  min-width: 100%;
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+table.data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--header-bg);
+  color: var(--text-primary);
+  font-weight: 600;
+  padding: 6px 10px;
+  border-right: 1px solid var(--border-color);
+  border-bottom: 2px solid var(--border-color);
+  text-align: left;
+  white-space: nowrap;
+}
+table.data-table th.row-num {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  background: var(--header-bg);
+  min-width: 40px;
+  text-align: center;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+table.data-table td {
+  padding: 4px 10px;
+  border-right: 1px solid rgba(60,60,60,.5);
+  border-bottom: 1px solid rgba(60,60,60,.3);
+  white-space: nowrap;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+table.data-table td.row-num {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 40px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 11px;
+  background: var(--bg-primary);
+  border-right: 1px solid var(--border-color);
+}
+table.data-table tr:nth-child(even) td:not(.row-num) { background: var(--row-even); }
+table.data-table tr:nth-child(odd) td:not(.row-num) { background: var(--row-odd); }
+table.data-table tr:hover td { background: var(--row-hover) !important; }
+table.data-table td.null-cell { color: var(--text-muted); font-style: italic; }
+
+/* Status Bar */
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  height: var(--status-height);
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  font-size: 11px;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+.status-bar .left,
+.status-bar .right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.status-bar .sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border-color);
+}
+.status-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.status-item .label { color: var(--text-muted); }
+.status-item .value { color: var(--text-primary); font-weight: 500; }
+.export-btn {
+  padding: 3px 10px;
+  background: none;
+  border: 1px solid var(--border-color);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 11px;
+  transition: all .15s;
+  font-family: var(--font-sans);
+}
+.export-btn:hover {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+  border-color: var(--text-muted);
+}
+
+/* Toast notification */
+.toast-container {
+  position: fixed;
+  bottom: 44px;
+  right: 16px;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast {
+  padding: 8px 16px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(0,0,0,.4);
+  animation: toastIn .25s ease, toastOut .25s ease 2.75s forwards;
+  max-width: 320px;
+}
+.toast.success { background: #1b6b4a; border-left: 3px solid var(--success); }
+.toast.error { background: #6b1b1b; border-left: 3px solid var(--danger); }
+.toast.info { background: #1b3b6b; border-left: 3px solid var(--accent); }
+
+@keyframes toastIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes toastOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+/* Pricing modal */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,.6);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+}
+.modal-overlay.open { display: flex; }
+.modal {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 32px;
+  max-width: 500px;
+  width: 90%;
+  box-shadow: 0 16px 48px rgba(0,0,0,.5);
+}
+.modal h2 {
+  font-size: 20px;
+  margin-bottom: 8px;
+  color: var(--text-primary);
+}
+.modal p {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+  line-height: 1.5;
+}
+.modal .plans {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.modal .plan {
+  flex: 1;
+  padding: 16px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  text-align: center;
+}
+.modal .plan.pro {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+.modal .plan .name {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.modal .plan .price {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+.modal .plan .features {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+}
+.modal .close-btn {
+  padding: 8px 24px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-family: var(--font-sans);
+  font-weight: 500;
+  width: 100%;
+}
+.modal .close-btn:hover { background: var(--accent-hover); }
+
+/* Row count display */
+.row-range {
+  padding: 6px 12px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  display: none;
+}
+.row-range.show { display: block; }
+
+/* Data Quality Indicators */
+.col-type {
+  display: inline-block;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  background: var(--accent-light);
+  color: var(--accent);
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-left: 4px;
+  font-weight: 400;
+  vertical-align: middle;
+  line-height: normal;
+}
+.col-empty-badge {
+  display: inline-block;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  background: rgba(204, 167, 0, 0.15);
+  color: var(--warning);
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-left: 4px;
+  font-weight: 400;
+  vertical-align: middle;
+  cursor: help;
+  line-height: normal;
+}
+.outlier-cell {
+  background: rgba(244, 71, 71, 0.15) !important;
+  color: #f48787 !important;
+  font-weight: 600;
+}
+tr.duplicate-row td {
+  background: rgba(204, 167, 0, 0.08) !important;
+}
+tr.duplicate-row:hover td {
+  background: rgba(204, 167, 0, 0.15) !important;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 10px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+}
+.badge-danger { background: rgba(244,71,71,.2); color: var(--danger); }
+.badge-warning { background: rgba(204,167,0,.2); color: var(--warning); }
+.badge-info { background: rgba(0,122,204,.2); color: var(--accent); }
+.badge-success { background: rgba(78,201,176,.2); color: var(--success); }
+.data-quality-summary {
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.8;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.data-quality-summary::-webkit-scrollbar { width: 4px; }
+.data-quality-summary::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 2px; }
+.data-quality-summary .dq-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 2px;
+}
+.data-quality-summary .dq-row:hover { background: var(--bg-hover); }
+.data-quality-summary .dq-row .dq-type {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  min-width: 32px;
+  text-align: center;
+}
+.data-quality-summary .dq-row .dq-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.data-quality-summary .dq-row .dq-empty {
+  color: var(--warning);
+  min-width: 50px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+.data-quality-summary .dq-heder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px 4px;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  border-bottom: 1px solid var(--border-color);
+  margin-bottom: 4px;
+}
+.data-quality-summary .dq-heder .dq-type,
+.data-quality-summary .dq-heder .dq-empty { color: var(--text-muted); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <div class="header-left">
+    <div class="header-logo">
+      <svg viewBox="0 0 28 28" fill="none">
+        <rect x="2" y="4" width="24" height="20" rx="3" stroke="#007acc" stroke-width="1.8"/>
+        <line x1="2" y1="10" x2="26" y2="10" stroke="#007acc" stroke-width="1.8"/>
+        <line x1="9" y1="4" x2="9" y2="24" stroke="#3c3c3c" stroke-width="1.2"/>
+        <circle cx="5" cy="7" r=".8" fill="#4ec9b0"/>
+        <circle cx="5" cy="14" r=".8" fill="#4ec9b0"/>
+        <circle cx="5" cy="21" r=".8" fill="#4ec9b0"/>
+        <circle cx="14" cy="7" r=".8" fill="#4ec9b0"/>
+        <circle cx="14" cy="14" r=".8" fill="#4ec9b0"/>
+        <circle cx="14" cy="21" r=".8" fill="#4ec9b0"/>
+      </svg>
+      <h1>CSV Wrangler</h1>
+      <span class="tagline">Data Cleaning Tool</span>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="pricing-btn" onclick="showPricing('basic')">$29 Basic</button>
+    <button class="pricing-btn pro" onclick="showPricing('pro')">$59 Pro</button>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<div class="main-layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-tabs">
+      <button class="sidebar-tab active" data-tab="upload" onclick="switchTab('upload')">Upload</button>
+      <button class="sidebar-tab" data-tab="clean" onclick="switchTab('clean')" disabled>Clean</button>
+      <button class="sidebar-tab" data-tab="history" onclick="switchTab('history')" disabled>History</button>
+    </div>
+
+    <div class="sidebar-content" id="sidebarContent">
+      <!-- Upload Tab -->
+      <div class="tab-panel" id="tab-upload">
+        <div class="upload-zone" id="dropZone">
+          <div class="icon">&#128196;</div>
+          <div class="text">Drag & drop CSV or TSV file here</div>
+          <div class="subtext">or click to browse &middot; Supports .csv, .tsv, .txt</div>
+          <input type="file" id="fileInput" accept=".csv,.tsv,.txt">
+        </div>
+        <div class="file-info" id="fileInfo" style="display:none;">
+          <span class="name" id="fileName"></span>
+          <span class="size" id="fileSize"></span>
+          <button class="remove-btn" onclick="removeFile()" title="Remove file">&times;</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-muted);text-align:center;margin-top:8px;">
+          All processing happens in your browser. No data uploaded to any server.
+        </div>
+      </div>
+
+      <!-- Clean Tab -->
+      <div class="tab-panel" id="tab-clean" style="display:none;">
+
+        <!-- Undo / Redo -->
+        <div class="undo-bar">
+          <button class="btn btn-secondary btn-sm" onclick="undo()" id="undoBtn" disabled>&#8630; Undo</button>
+          <button class="btn btn-secondary btn-sm" onclick="redo()" id="redoBtn" disabled>&#8631; Redo</button>
+          <span class="label" id="opCount">No operations</span>
+        </div>
+
+        <!-- Data Profile -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#128202; Data Profile</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body open">
+            <div id="dataProfileContent" class="data-quality-summary">
+              <div style="color:var(--text-muted);font-size:12px;">Load data to see column profile.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedup -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#128683; Remove Duplicates</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div id="dupSummary" style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;display:none;">
+              <span id="dupCount"></span>
+            </div>
+            <div class="form-row">
+              <label>Remove Duplicate Rows (exact full-row match)</label>
+              <button class="btn btn-danger btn-block" onclick="removeFullDuplicateRows()" id="removeDupRowsBtn" disabled>Remove Duplicate Rows</button>
+            </div>
+            <div style="border-top:1px solid var(--border-color);margin:8px 0;padding-top:8px;">
+              <div class="form-row">
+                <label>Or remove by column</label>
+                <select id="dedupCol"></select>
+              </div>
+              <button class="btn btn-primary btn-block" onclick="removeDuplicates()">Remove Duplicates by Column</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Delete Empty -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#128465; Delete Empty</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="btn-group">
+              <button class="btn btn-danger" onclick="deleteEmptyRows()">Delete Empty Rows</button>
+              <button class="btn btn-danger" onclick="deleteEmptyColumns()">Delete Empty Columns</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Fill Empty Values -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#128451; Fill Empty Values</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="form-row">
+              <label>Column</label>
+              <select id="fillEmptyCol"></select>
+            </div>
+            <div class="form-row">
+              <label>Fill Method</label>
+              <select id="fillEmptyMethod" onchange="toggleFillEmptyInput()">
+                <option value="zero">Zero (0)</option>
+                <option value="mean">Mean (numeric columns)</option>
+                <option value="median">Median (numeric columns)</option>
+                <option value="mode">Mode (most frequent value)</option>
+                <option value="text">Custom text</option>
+              </select>
+            </div>
+            <div class="form-row" id="fillEmptyTextRow" style="display:none;">
+              <label>Custom Value</label>
+              <input type="text" id="fillEmptyText" placeholder="Enter fill value...">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="fillEmptyValues()">Fill Empty Cells</button>
+          </div>
+        </div>
+
+        <!-- Find & Replace -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#128269; Find &amp; Replace</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="form-row">
+              <label>Find</label>
+              <input type="text" id="findText" placeholder="Search text...">
+            </div>
+            <div class="form-row">
+              <label>Replace with</label>
+              <input type="text" id="replaceText" placeholder="Replacement...">
+            </div>
+            <div class="form-row">
+              <label>Column</label>
+              <select id="findCol"><option value="-1">All Columns</option></select>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="findReplace()">Replace All</button>
+          </div>
+        </div>
+
+        <!-- Split Column -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#10133; Split Column</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="form-row">
+              <label>Column</label>
+              <select id="splitCol"></select>
+            </div>
+            <div class="form-row">
+              <label>Delimiter</label>
+              <input type="text" id="splitDelim" placeholder="e.g. , | ; tab">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="splitColumn()">Split Column</button>
+          </div>
+        </div>
+
+        <!-- Merge Columns -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#10133; Merge Columns</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="form-row">
+              <label>First Column</label>
+              <select id="mergeColA"></select>
+            </div>
+            <div class="form-row">
+              <label>Second Column</label>
+              <select id="mergeColB"></select>
+            </div>
+            <div class="form-row">
+              <label>Separator</label>
+              <input type="text" id="mergeSep" value=" " placeholder="e.g. space, -, /">
+            </div>
+            <button class="btn btn-primary btn-block" onclick="mergeColumns()">Merge Columns</button>
+          </div>
+        </div>
+
+        <!-- Format -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#127912; Format Column</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="form-row">
+              <label>Column</label>
+              <select id="formatCol"></select>
+            </div>
+            <div class="form-row">
+              <label>Format Type</label>
+              <select id="formatType">
+                <option value="date">Date (YYYY-MM-DD)</option>
+                <option value="phone">Phone ((XXX) XXX-XXXX)</option>
+                <option value="currency">Currency ($X,XXX.XX)</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="formatColumn()">Format Column</button>
+          </div>
+        </div>
+
+        <!-- Trim -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#9986; Trim Whitespace</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <p style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;">
+              Removes leading and trailing whitespace from all cells.
+            </p>
+            <button class="btn btn-primary btn-block" onclick="trimWhitespace()">Trim All Cells</button>
+          </div>
+        </div>
+
+        <!-- Case -->
+        <div class="op-group">
+          <div class="op-group-header" onclick="toggleGroup(this)">
+            <span>&#9650; Case Conversion</span>
+            <span class="arrow">&#9654;</span>
+          </div>
+          <div class="op-group-body">
+            <div class="form-row">
+              <label>Column</label>
+              <select id="caseCol"></select>
+            </div>
+            <div class="form-row">
+              <label>Convert to</label>
+              <select id="caseType">
+                <option value="upper">UPPER CASE</option>
+                <option value="lower">lower case</option>
+                <option value="title">Title Case</option>
+              </select>
+            </div>
+            <button class="btn btn-primary btn-block" onclick="convertCase()">Convert</button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- History Tab -->
+      <div class="tab-panel" id="tab-history" style="display:none;">
+        <div class="undo-bar" style="margin-bottom:12px;">
+          <button class="btn btn-secondary btn-sm" onclick="undo()" id="undoBtn2" disabled>&#8630; Undo</button>
+          <button class="btn btn-secondary btn-sm" onclick="redo()" id="redoBtn2" disabled>&#8631; Redo</button>
+        </div>
+        <div class="history-list" id="historyList">
+          <div style="text-align:center;color:var(--text-muted);padding:24px 0;font-size:12px;">
+            No operations yet. Start cleaning your data!
+          </div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Content -->
+  <main class="content">
+    <div class="row-range" id="rowRange"></div>
+    <div class="table-container" id="tableContainer">
+      <div class="empty-state" id="emptyState">
+        <div class="icon">&#128196;</div>
+        <div class="text">No data loaded</div>
+        <div class="subtext">Upload a CSV or TSV file to get started</div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Status Bar -->
+<footer class="status-bar">
+  <div class="left">
+    <span class="status-item">
+      <span class="label">Rows:</span>
+      <span class="value" id="statusRows">0</span>
+    </span>
+    <span class="sep"></span>
+    <span class="status-item">
+      <span class="label">Cols:</span>
+      <span class="value" id="statusCols">0</span>
+    </span>
+    <span class="sep"></span>
+    <span class="status-item">
+      <span class="label">Duplicates:</span>
+      <span class="value" id="statusDups">0</span>
+    </span>
+    <span class="sep"></span>
+    <span class="status-item">
+      <span class="label">File:</span>
+      <span class="value" id="statusFile">none</span>
+    </span>
+  </div>
+  <div class="right" id="exportButtons">
+    <button class="export-btn" onclick="exportCSV()" disabled>Export CSV</button>
+    <button class="export-btn" onclick="exportJSON()" disabled>Export JSON</button>
+  </div>
+</footer>
+
+<!-- Toast Container -->
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- Pricing Modal -->
+<div class="modal-overlay" id="pricingModal">
+  <div class="modal">
+    <h2 id="modalTitle">CSV Wrangler - Pricing</h2>
+    <p>Clean your data with ease. All processing happens locally in your browser.</p>
+    <div class="plans">
+      <div class="plan">
+        <div class="name">Basic</div>
+        <div class="price">$29</div>
+        <div class="features">
+          All cleaning operations<br>
+          CSV / JSON export<br>
+          Undo / Redo<br>
+          Local processing
+        </div>
+      </div>
+      <div class="plan pro">
+        <div class="name">Pro</div>
+        <div class="price">$59</div>
+        <div class="features">
+          Everything in Basic<br>
+          Unlimited file size<br>
+          Advanced regex find/replace<br>
+          Batch processing<br>
+          Priority support
+        </div>
+      </div>
+    </div>
+    <button class="close-btn" onclick="closePricing()">Close</button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  headers: [],
+  data: [],
+  fileName: '',
+  fileSize: 0,
+  totalRows: 0,
+  totalCols: 0,
+  undoStack: [],
+  redoStack: [],
+  operationCount: 0,
+  history: [],
+  loadedFromDB: false,
+};
+
+const DB_NAME = 'CSVWranglerDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'session';
+
+// ============================================================
+// INDEXED DB
+// ============================================================
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function dbSave(key, value) {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).put(value, key);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  } catch (e) { console.warn('DB save failed:', e); }
+}
+
+async function dbLoad(key) {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readonly');
+      const req = tx.objectStore(STORE_NAME).get(key);
+      req.onsuccess = () => { db.close(); resolve(req.result); };
+      req.onerror = () => { db.close(); reject(req.error); };
+    });
+  } catch (e) { console.warn('DB load failed:', e); return null; }
+}
+
+async function dbDelete(key) {
+  try {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).delete(key);
+      tx.oncomplete = () => { db.close(); resolve(); };
+      tx.onerror = () => { db.close(); reject(tx.error); };
+    });
+  } catch (e) { console.warn('DB delete failed:', e); }
+}
+
+async function persistState() {
+  const payload = {
+    headers: state.headers,
+    data: state.data,
+    fileName: state.fileName,
+    fileSize: state.fileSize,
+    totalRows: state.totalRows,
+    totalCols: state.totalCols,
+    undoStack: state.undoStack.slice(-20), // keep last 20 for space
+    redoStack: state.redoStack.slice(-20),
+    operationCount: state.operationCount,
+    history: state.history,
+  };
+  await dbSave('session', payload);
+}
+
+async function restoreState() {
+  const saved = await dbLoad('session');
+  if (saved && saved.headers && saved.headers.length > 0) {
+    state.headers = saved.headers;
+    state.data = saved.data;
+    state.fileName = saved.fileName || '';
+    state.fileSize = saved.fileSize || 0;
+    state.totalRows = saved.totalRows || saved.data.length;
+    state.totalCols = saved.totalCols || saved.headers.length;
+    state.undoStack = saved.undoStack || [];
+    state.redoStack = saved.redoStack || [];
+    state.operationCount = saved.operationCount || 0;
+    state.history = saved.history || [];
+    state.loadedFromDB = true;
+    return true;
+  }
+  return false;
+}
+
+// ============================================================
+// TOAST NOTIFICATIONS
+// ============================================================
+function showToast(message, type = 'info') {
+  const container = document.getElementById('toastContainer');
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  container.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// ============================================================
+// DRAG & DROP / FILE UPLOAD
+// ============================================================
+function setupUpload() {
+  const dropZone = document.getElementById('dropZone');
+  const fileInput = document.getElementById('fileInput');
+
+  dropZone.addEventListener('click', () => fileInput.click());
+
+  dropZone.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    dropZone.classList.add('dragover');
+  });
+  dropZone.addEventListener('dragleave', () => {
+    dropZone.classList.remove('dragover');
+  });
+  dropZone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropZone.classList.remove('dragover');
+    const file = e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files[0];
+    if (file) handleFile(file);
+  });
+}
+
+function handleFile(file) {
+  const ext = file.name.split('.').pop().toLowerCase();
+  if (!['csv', 'tsv', 'txt'].includes(ext)) {
+    showToast('Please select a CSV, TSV, or TXT file.', 'error');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const text = e.target.result;
+    parseCSV(text, file.name, file.size);
+  };
+  reader.readAsText(file);
+}
+
+function parseCSV(text, fileName, fileSize) {
+  const ext = fileName.split('.').pop().toLowerCase();
+
+  // Auto-detect best delimiter
+  let delimiter = ',';
+  if (ext === 'tsv') {
+    delimiter = '\t';
+  } else if (ext === 'txt') {
+    // Count occurrences of likely delimiters in non-header content
+    const sample = text.slice(0, Math.min(text.length, 10000));
+    const lines = sample.split('\n').slice(1).join('\n');
+    const tabCount = (lines.match(/\t/g) || []).length;
+    const commaCount = (lines.match(/,/g) || []).length;
+    const semiCount = (lines.match(/;/g) || []).length;
+    // Use the delimiter with the highest consistent count
+    const maxCount = Math.max(tabCount, commaCount, semiCount);
+    if (maxCount === tabCount && tabCount > 0) delimiter = '\t';
+    else if (maxCount === semiCount && semiCount > 0) delimiter = ';';
+    else delimiter = ',';
+  }
+
+  Papa.parse(text, {
+    delimiter: delimiter,
+    header: false,
+    skipEmptyLines: false,
+    complete: (result) => {
+      if (result.errors.length > 0 && result.data.length === 0) {
+        showToast('Failed to parse CSV: ' + result.errors[0].message, 'error');
+        return;
+      }
+
+      const rawData = result.data;
+      if (rawData.length === 0) {
+        showToast('File appears to be empty.', 'error');
+        return;
+      }
+
+      // Auto-detect delimiter if initial guess wrong
+      // If we got only 1 column and there are tabs, retry with tab
+      if (rawData[0].length === 1 && rawData[0][0] && rawData[0][0].includes('\t')) {
+        Papa.parse(text, {
+          delimiter: '\t',
+          header: false,
+          skipEmptyLines: false,
+          complete: (result2) => {
+            if (result2.data.length > 0 && result2.data[0].length > 1) {
+              finalizeParse(result2.data, fileName, fileSize);
+            } else {
+              finalizeParse(rawData, fileName, fileSize);
+            }
+          }
+        });
+        return;
+      }
+
+      // Detect delimiter by checking if comma parsing gave reasonable columns
+      // If first row has many commas in the only column, try comma
+      if (rawData[0].length === 1 && rawData[0][0] && rawData[0][0].includes(',')) {
+        // Could be comma-delimited but parsed as single column due to quotes
+        // Just use the raw data as-is
+      }
+
+      finalizeParse(rawData, fileName, fileSize);
+    }
+  });
+}
+
+function finalizeParse(rawData, fileName, fileSize) {
+  // Filter out completely empty trailing rows
+  while (rawData.length > 0) {
+    const last = rawData[rawData.length - 1];
+    if (last.length === 1 && last[0] === '' || last.length === 0) {
+      rawData.pop();
+    } else {
+      break;
+    }
+  }
+
+  if (rawData.length < 2) {
+    showToast('File must have at least a header row and one data row.', 'error');
+    return;
+  }
+
+  // First row as headers
+  const headers = rawData[0].map(h => String(h).trim() || `Column ${rawData[0].indexOf(h) + 1}`);
+  const data = rawData.slice(1).map(row => {
+    // Ensure each row has same length as headers
+    const r = [];
+    for (let i = 0; i < headers.length; i++) {
+      r.push(i < row.length ? String(row[i]) : '');
+    }
+    return r;
+  });
+
+  // Limit to 500 rows for preview
+  const totalRows = data.length;
+
+  state.headers = headers;
+  state.data = data;
+  state.fileName = fileName;
+  state.fileSize = fileSize;
+  state.totalRows = totalRows;
+  state.totalCols = headers.length;
+  state.undoStack = [];
+  state.redoStack = [];
+  state.operationCount = 0;
+  state.history = [];
+
+  updateUI();
+  showToast(`Loaded ${formatNumber(totalRows)} rows x ${headers.length} columns from "${fileName}"`, 'success');
+  persistState();
+
+  // Enable clean/history tabs
+  document.querySelector('[data-tab="clean"]').disabled = false;
+  document.querySelector('[data-tab="history"]').disabled = false;
+  switchTab('clean');
+}
+
+// ============================================================
+// UI UPDATES
+// ============================================================
+function updateUI() {
+  const dq = state.data.length > 0 ? computeDataQuality() : null;
+  renderTable(dq);
+  updateStatus(dq);
+  updateSidebarControls();
+  updateUndoRedoButtons();
+  updateHistory();
+  updateFileInfo();
+  updateDuplicateInfo(dq);
+  updateDataProfile(dq);
+}
+
+function renderTable(dq) {
+  const container = document.getElementById('tableContainer');
+  const emptyState = document.getElementById('emptyState');
+  const rowRange = document.getElementById('rowRange');
+
+  if (state.headers.length === 0 || state.data.length === 0) {
+    emptyState.style.display = 'flex';
+    container.querySelector('table')?.remove();
+    rowRange.classList.remove('show');
+    return;
+  }
+
+  emptyState.style.display = 'none';
+
+  if (!dq) dq = computeDataQuality();
+  const displayRows = state.data.slice(0, 500);
+  const hasMore = state.data.length > 500;
+
+  let html = '<table class="data-table"><thead><tr>';
+  html += '<th class="row-num">#</th>';
+  for (let c = 0; c < state.headers.length; c++) {
+    const h = state.headers[c];
+    const escaped = h.replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const typeLabel = getTypeLabel(dq.columnTypes[c]);
+    const emptyCount = dq.emptyCounts[c];
+    let headerHtml = escaped;
+    headerHtml += ' <span class="col-type" title="Detected type: ' + dq.columnTypes[c] + '">' + typeLabel + '</span>';
+    if (emptyCount > 0) {
+      headerHtml += ' <span class="col-empty-badge" title="' + emptyCount + ' empty cell' + (emptyCount > 1 ? 's' : '') + '">' + (emptyCount > 99 ? '99+' : emptyCount) + '</span>';
+    }
+    html += '<th>' + headerHtml + '</th>';
+  }
+  html += '</tr></thead><tbody>';
+
+  for (let i = 0; i < displayRows.length; i++) {
+    const row = displayRows[i];
+    const isDup = dq.duplicateRows.has(i);
+    html += '<tr' + (isDup ? ' class="duplicate-row"' : '') + '>';
+    html += '<td class="row-num">' + (i + 1) + '</td>';
+    for (let c = 0; c < row.length; c++) {
+      const cell = row[c];
+      const isOutlier = dq.outliers.has(i + ',' + c);
+      if (cell === '' || cell === null || cell === undefined) {
+        html += '<td class="null-cell' + (isOutlier ? ' outlier-cell' : '') + '">(empty)</td>';
+      } else {
+        const escaped = String(cell).replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        html += '<td' + (isOutlier ? ' class="outlier-cell"' : '') + ' title="' + escaped + '">' + escaped + '</td>';
+      }
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+
+  // Remove existing table and add new one
+  const existingTable = container.querySelector('table');
+  if (existingTable) existingTable.remove();
+
+  const temp = document.createElement('div');
+  temp.innerHTML = html;
+  container.appendChild(temp.firstElementChild);
+
+  // Show row range info
+  if (hasMore) {
+    rowRange.textContent = 'Showing first 500 of ' + formatNumber(state.data.length) + ' rows';
+    rowRange.classList.add('show');
+  } else {
+    rowRange.classList.remove('show');
+  }
+}
+
+function updateStatus(dq) {
+  document.getElementById('statusRows').textContent = formatNumber(state.data.length);
+  document.getElementById('statusCols').textContent = state.headers.length;
+  document.getElementById('statusFile').textContent = state.fileName || 'none';
+
+  const hasData = state.data.length > 0;
+  document.querySelectorAll('.export-btn').forEach(b => b.disabled = !hasData);
+
+  if (hasData) {
+    if (!dq) dq = computeDataQuality();
+    document.getElementById('statusDups').textContent = dq.duplicateRows.size;
+  } else {
+    document.getElementById('statusDups').textContent = '0';
+  }
+}
+
+function updateFileInfo() {
+  const el = document.getElementById('fileInfo');
+  if (state.fileName) {
+    el.style.display = 'flex';
+    document.getElementById('fileName').textContent = state.fileName;
+    document.getElementById('fileSize').textContent = formatFileSize(state.fileSize);
+  } else {
+    el.style.display = 'none';
+  }
+}
+
+function updateSidebarControls() {
+  const cols = state.headers;
+  const colSelectors = ['dedupCol', 'findCol', 'splitCol', 'mergeColA', 'mergeColB', 'formatCol', 'caseCol', 'fillEmptyCol'];
+
+  colSelectors.forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const currentVal = sel.value;
+    sel.innerHTML = '';
+    if (id === 'findCol') {
+      sel.innerHTML = '<option value="-1">All Columns</option>';
+    }
+    cols.forEach((c, i) => {
+      const opt = document.createElement('option');
+      opt.value = i;
+      opt.textContent = c;
+      sel.appendChild(opt);
+    });
+    // Try to restore selection
+    if (currentVal && sel.querySelector(`option[value="${CSS.escape(currentVal)}"]`)) {
+      sel.value = currentVal;
+    }
+  });
+
+  // Also populate mergeColB with a default second column
+  const mergeB = document.getElementById('mergeColB');
+  if (mergeB && mergeB.options.length === 0) {
+    // already populated above, but ensure it selects index 1 if available
+    if (cols.length > 1) mergeB.value = "1";
+  }
+}
+
+function updateUndoRedoButtons() {
+  const canUndo = state.undoStack.length > 0;
+  const canRedo = state.redoStack.length > 0;
+  document.getElementById('undoBtn').disabled = !canUndo;
+  document.getElementById('redoBtn').disabled = !canRedo;
+  document.getElementById('undoBtn2').disabled = !canUndo;
+  document.getElementById('redoBtn2').disabled = !canRedo;
+
+  document.getElementById('opCount').textContent =
+    state.operationCount === 0 ? 'No operations' :
+    `${state.operationCount} operation${state.operationCount > 1 ? 's' : ''}`;
+}
+
+function updateHistory() {
+  const list = document.getElementById('historyList');
+  if (state.history.length === 0) {
+    list.innerHTML = '<div style="text-align:center;color:var(--text-muted);padding:24px 0;font-size:12px;">No operations yet.</div>';
+    return;
+  }
+
+  // Determine current position (how many operations are "applied")
+  const applied = state.operationCount;
+
+  let html = '';
+  // Show in reverse order (most recent first)
+  for (let i = state.history.length - 1; i >= 0; i--) {
+    const op = state.history[i];
+    const isCurrent = (i + 1) === applied;
+    const isUndone = (i + 1) > applied;
+    html += `<div class="history-item${isCurrent ? ' current' : ''}" style="${isUndone ? 'opacity:.4;' : ''}">`;
+    html += `<span class="op-name">${op.name}</span>`;
+    const time = op.time ? new Date(op.time).toLocaleTimeString() : '';
+    html += `<span class="op-time">${time}</span>`;
+    html += '</div>';
+  }
+  list.innerHTML = html;
+}
+
+// ============================================================
+// TAB SWITCHING
+// ============================================================
+function switchTab(tab) {
+  document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`[data-tab="${tab}"]`).classList.add('active');
+
+  document.querySelectorAll('.tab-panel').forEach(p => p.style.display = 'none');
+  document.getElementById(`tab-${tab}`).style.display = 'block';
+}
+
+function toggleGroup(header) {
+  const body = header.nextElementSibling;
+  const arrow = header.querySelector('.arrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+
+  // Auto-open first group on first interaction
+  if (!body.classList.contains('open')) {
+    // If closing, just close
+  }
+}
+
+// ============================================================
+// UNDO / REDO
+// ============================================================
+function pushUndo(opName) {
+  // Save current state to undo stack
+  state.undoStack.push({
+    headers: [...state.headers],
+    data: state.data.map(row => [...row]),
+  });
+  // Clear redo stack on new operation
+  state.redoStack = [];
+  state.operationCount++;
+
+  state.history.push({
+    name: opName,
+    time: Date.now(),
+  });
+
+  updateUndoRedoButtons();
+  updateHistory();
+  persistState();
+}
+
+function undo() {
+  if (state.undoStack.length === 0) return;
+
+  // Save current state to redo stack
+  state.redoStack.push({
+    headers: [...state.headers],
+    data: state.data.map(row => [...row]),
+  });
+
+  // Restore from undo stack
+  const prev = state.undoStack.pop();
+  state.headers = prev.headers;
+  state.data = prev.data;
+  state.totalRows = state.data.length;
+  state.totalCols = state.headers.length;
+  state.operationCount--;
+
+  updateUI();
+  showToast('Undo: restored previous state', 'info');
+  persistState();
+}
+
+function redo() {
+  if (state.redoStack.length === 0) return;
+
+  // Save current state to undo stack
+  state.undoStack.push({
+    headers: [...state.headers],
+    data: state.data.map(row => [...row]),
+  });
+
+  // Restore from redo stack
+  const next = state.redoStack.pop();
+  state.headers = next.headers;
+  state.data = next.data;
+  state.totalRows = state.data.length;
+  state.totalCols = state.headers.length;
+  state.operationCount++;
+
+  updateUI();
+  showToast('Redo: reapplied operation', 'info');
+  persistState();
+}
+
+function recordAndApply(opName, newHeaders, newData) {
+  pushUndo(opName);
+  state.headers = newHeaders;
+  state.data = newData;
+  state.totalRows = newData.length;
+  state.totalCols = newHeaders.length;
+  updateUI();
+  showToast(`${opName} completed. ${formatNumber(newData.length)} rows remaining.`, 'success');
+  persistState();
+}
+
+// ============================================================
+// OPERATIONS
+// ============================================================
+
+// 1. Remove Duplicates
+function removeDuplicates() {
+  if (state.data.length === 0) return;
+  const colIdx = parseInt(document.getElementById('dedupCol').value);
+  const colName = state.headers[colIdx];
+
+  const seen = new Set();
+  const newData = [];
+  for (const row of state.data) {
+    const key = row[colIdx] || '';
+    if (!seen.has(key)) {
+      seen.add(key);
+      newData.push([...row]);
+    }
+  }
+
+  const removed = state.data.length - newData.length;
+  recordAndApply(`Removed duplicates (${colName})`, state.headers, newData);
+  if (removed > 0) {
+    showToast(`Removed ${removed} duplicate row${removed > 1 ? 's' : ''} by column "${colName}"`, 'success');
+  } else {
+    showToast('No duplicates found.', 'info');
+  }
+}
+
+// 2a. Delete Empty Rows
+function deleteEmptyRows() {
+  if (state.data.length === 0) return;
+
+  const newData = state.data.filter(row =>
+    row.some(cell => cell !== '' && cell !== null && cell !== undefined)
+  );
+
+  const removed = state.data.length - newData.length;
+  if (removed === 0) {
+    showToast('No empty rows found.', 'info');
+    return;
+  }
+  recordAndApply(`Deleted ${removed} empty row${removed > 1 ? 's' : ''}`, state.headers, newData);
+}
+
+// 2b. Delete Empty Columns
+function deleteEmptyColumns() {
+  if (state.data.length === 0) return;
+
+  const colsToKeep = [];
+  const newHeaders = [];
+
+  for (let c = 0; c < state.headers.length; c++) {
+    const hasContent = state.data.some(row => row[c] !== '' && row[c] !== null && row[c] !== undefined);
+    if (hasContent) {
+      colsToKeep.push(c);
+      newHeaders.push(state.headers[c]);
+    }
+  }
+
+  if (colsToKeep.length === state.headers.length) {
+    showToast('No empty columns found.', 'info');
+    return;
+  }
+
+  const removed = state.headers.length - colsToKeep.length;
+  const newData = state.data.map(row => colsToKeep.map(c => row[c]));
+  recordAndApply(`Deleted ${removed} empty column${removed > 1 ? 's' : ''}`, newHeaders, newData);
+}
+
+// 3. Find & Replace
+function findReplace() {
+  if (state.data.length === 0) return;
+  const findText = document.getElementById('findText').value;
+  const replaceText = document.getElementById('replaceText').value;
+  const colIdx = parseInt(document.getElementById('findCol').value);
+
+  if (findText === '') {
+    showToast('Please enter text to find.', 'error');
+    return;
+  }
+
+  let replaced = 0;
+  const newData = state.data.map(row => {
+    const newRow = [...row];
+    for (let c = 0; c < newRow.length; c++) {
+      if (colIdx === -1 || c === colIdx) {
+        const original = newRow[c];
+        // Replace all occurrences
+        let newVal = original;
+        let idx = newVal.indexOf(findText);
+        while (idx !== -1) {
+          newVal = newVal.substring(0, idx) + replaceText + newVal.substring(idx + findText.length);
+          idx = newVal.indexOf(findText, idx + replaceText.length);
+          replaced++;
+        }
+        newRow[c] = newVal;
+      }
+    }
+    return newRow;
+  });
+
+  if (replaced === 0) {
+    showToast(`No occurrences of "${findText}" found.`, 'info');
+    return;
+  }
+
+  const target = colIdx === -1 ? 'all columns' : state.headers[colIdx];
+  recordAndApply(`Replaced ${replaced} occurrence${replaced > 1 ? 's' : ''} in ${target}`, state.headers, newData);
+}
+
+// 4. Split Column
+function splitColumn() {
+  if (state.data.length === 0) return;
+  const colIdx = parseInt(document.getElementById('splitCol').value);
+  const delimiter = document.getElementById('splitDelim').value;
+  const colName = state.headers[colIdx];
+
+  if (delimiter === '') {
+    showToast('Please enter a delimiter.', 'error');
+    return;
+  }
+
+  // Resolve special delimiters
+  let delim = delimiter;
+  if (delimiter.toLowerCase() === 'tab' || delimiter === '\\t') delim = '\t';
+  if (delimiter === '\\n') delim = '\n';
+
+  // Find max number of parts
+  let maxParts = 0;
+  const splitCache = [];
+  for (const row of state.data) {
+    const parts = String(row[colIdx] || '').split(delim);
+    splitCache.push(parts);
+    maxParts = Math.max(maxParts, parts.length);
+  }
+
+  if (maxParts <= 1) {
+    showToast(`Delimiter "${delimiter}" not found in column "${colName}".`, 'info');
+    return;
+  }
+
+  // Build new headers
+  const newHeaders = [...state.headers];
+  const insertIdx = colIdx + 1;
+  const newColNames = [];
+  for (let p = 0; p < maxParts; p++) {
+    newColNames.push(`${colName}_part${p + 1}`);
+  }
+  newHeaders.splice(insertIdx, 0, ...newColNames);
+  const originalColIdx = colIdx < insertIdx ? colIdx : colIdx;
+  // Remove the original column (adjust index since we inserted)
+  const removeIdx = colIdx;
+  // Actually, we inserted at colIdx + 1, so original is still at colIdx
+  newHeaders.splice(colIdx, 1);
+
+  // Build new data
+  const newData = state.data.map((row, ri) => {
+    const newRow = [...row];
+    const parts = splitCache[ri];
+    // Add new columns
+    for (let p = 0; p < maxParts; p++) {
+      newRow.splice(insertIdx + p, 0, p < parts.length ? parts[p] : '');
+    }
+    // Remove original column
+    newRow.splice(colIdx, 1);
+    return newRow;
+  });
+
+  recordAndApply(`Split "${colName}" by "${delimiter}"`, newHeaders, newData);
+}
+
+// 5. Merge Columns
+function mergeColumns() {
+  if (state.data.length === 0) return;
+  const colA = parseInt(document.getElementById('mergeColA').value);
+  const colB = parseInt(document.getElementById('mergeColB').value);
+  const separator = document.getElementById('mergeSep').value;
+
+  if (colA === colB) {
+    showToast('Please select two different columns.', 'error');
+    return;
+  }
+
+  const nameA = state.headers[colA];
+  const nameB = state.headers[colB];
+  const mergedName = `${nameA}_${nameB}`;
+
+  const newHeaders = [...state.headers, mergedName];
+  const newData = state.data.map(row => {
+    const valA = row[colA] || '';
+    const valB = row[colB] || '';
+    return [...row, valA + separator + valB];
+  });
+
+  recordAndApply(`Merged "${nameA}" + "${nameB}"`, newHeaders, newData);
+}
+
+// 6. Format Column
+function formatColumn() {
+  if (state.data.length === 0) return;
+  const colIdx = parseInt(document.getElementById('formatCol').value);
+  const formatType = document.getElementById('formatType').value;
+  const colName = state.headers[colIdx];
+
+  let formatted = 0;
+  const newData = state.data.map(row => {
+    const newRow = [...row];
+    const val = String(row[colIdx] || '').trim();
+    if (val === '') return newRow;
+
+    let result = '';
+    switch (formatType) {
+      case 'date':
+        result = formatDate(val);
+        break;
+      case 'phone':
+        result = formatPhone(val);
+        break;
+      case 'currency':
+        result = formatCurrency(val);
+        break;
+    }
+    if (result && result !== val) formatted++;
+    newRow[colIdx] = result || val;
+    return newRow;
+  });
+
+  const typeNames = { date: 'Date', phone: 'Phone', currency: 'Currency' };
+  recordAndApply(`Formatted ${formatted} cells in "${colName}" (${typeNames[formatType]})`, state.headers, newData);
+  if (formatted === 0) {
+    showToast('No cells matched the format pattern.', 'info');
+  }
+}
+
+function formatDate(val) {
+  // Try common date formats
+  const trimmed = val.trim();
+
+  // Already YYYY-MM-DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  // MM/DD/YYYY or DD/MM/YYYY
+  const slashMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slashMatch) {
+    // Assume MM/DD/YYYY
+    const m = slashMatch[1].padStart(2, '0');
+    const d = slashMatch[2].padStart(2, '0');
+    const y = slashMatch[3];
+    return `${y}-${m}-${d}`;
+  }
+
+  // DD-MM-YYYY or MM-DD-YYYY
+  const dashMatch = trimmed.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
+  if (dashMatch) {
+    const m = dashMatch[1].padStart(2, '0');
+    const d = dashMatch[2].padStart(2, '0');
+    const y = dashMatch[3];
+    return `${y}-${m}-${d}`;
+  }
+
+  // M/D/YYYY
+  const shortMatch = trimmed.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (shortMatch) return `${shortMatch[3]}-${shortMatch[1].padStart(2,'0')}-${shortMatch[2].padStart(2,'0')}`;
+
+  // Try JS Date parsing
+  const d = new Date(trimmed);
+  if (!isNaN(d.getTime())) {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    if (y > 1900 && y < 2100) return `${y}-${m}-${day}`;
+  }
+
+  return val; // Return original if can't parse
+}
+
+function formatPhone(val) {
+  // Strip non-digits
+  const digits = val.replace(/\D/g, '');
+  // US numbers: 10 digits
+  if (digits.length === 10) {
+    return `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`;
+  }
+  // With country code: 11 digits starting with 1
+  if (digits.length === 11 && digits[0] === '1') {
+    return `(${digits.slice(1,4)}) ${digits.slice(4,7)}-${digits.slice(7)}`;
+  }
+  // Partial: 7 digits
+  if (digits.length === 7) {
+    return `${digits.slice(0,3)}-${digits.slice(3)}`;
+  }
+  return val; // Return original if can't format
+}
+
+function formatCurrency(val) {
+  // Remove existing currency symbols and commas
+  const cleaned = val.replace(/[$€£¥,]/g, '').trim();
+  const num = parseFloat(cleaned);
+  if (!isNaN(num)) {
+    return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  return val;
+}
+
+// 7. Trim Whitespace
+function trimWhitespace() {
+  if (state.data.length === 0) return;
+
+  let trimmed = 0;
+  const newData = state.data.map(row => {
+    return row.map(cell => {
+      const str = String(cell || '');
+      const trimmedStr = str.trim();
+      if (trimmedStr !== str) trimmed++;
+      return trimmedStr;
+    });
+  });
+
+  recordAndApply(`Trimmed ${trimmed} cell${trimmed > 1 ? 's' : ''}`, state.headers, newData);
+  if (trimmed === 0) showToast('No trailing/leading whitespace found.', 'info');
+}
+
+// 8. Case Conversion
+function convertCase() {
+  if (state.data.length === 0) return;
+  const colIdx = parseInt(document.getElementById('caseCol').value);
+  const caseType = document.getElementById('caseType').value;
+  const colName = state.headers[colIdx];
+
+  let converted = 0;
+  const newData = state.data.map(row => {
+    const newRow = [...row];
+    const val = String(row[colIdx] || '');
+    if (val === '') return newRow;
+
+    let result = val;
+    switch (caseType) {
+      case 'upper':
+        result = val.toUpperCase();
+        break;
+      case 'lower':
+        result = val.toLowerCase();
+        break;
+      case 'title':
+        result = val.replace(/\w\S*/g, w => w[0].toUpperCase() + w.slice(1).toLowerCase());
+        break;
+    }
+    if (result !== val) converted++;
+    newRow[colIdx] = result;
+    return newRow;
+  });
+
+  const typeNames = { upper: 'UPPER CASE', lower: 'lower case', title: 'Title Case' };
+  recordAndApply(`Converted ${converted} cells in "${colName}" to ${typeNames[caseType]}`, state.headers, newData);
+  if (converted === 0) showToast('No cells needed conversion.', 'info');
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
+function exportCSV() {
+  if (state.data.length === 0) return;
+  const csv = Papa.unparse({
+    fields: state.headers,
+    data: state.data,
+  });
+  downloadFile(csv, state.fileName.replace(/\.[^.]+$/, '') + '_cleaned.csv', 'text/csv');
+  showToast('CSV exported successfully.', 'success');
+}
+
+function exportJSON() {
+  if (state.data.length === 0) return;
+  const jsonData = state.data.map(row => {
+    const obj = {};
+    state.headers.forEach((h, i) => { obj[h] = row[i]; });
+    return obj;
+  });
+  const json = JSON.stringify(jsonData, null, 2);
+  downloadFile(json, state.fileName.replace(/\.[^.]+$/, '') + '_cleaned.json', 'application/json');
+  showToast('JSON exported successfully.', 'success');
+}
+
+function downloadFile(content, filename, mimeType) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// REMOVE FILE
+// ============================================================
+function removeFile() {
+  state.headers = [];
+  state.data = [];
+  state.fileName = '';
+  state.fileSize = 0;
+  state.totalRows = 0;
+  state.totalCols = 0;
+  state.undoStack = [];
+  state.redoStack = [];
+  state.operationCount = 0;
+  state.history = [];
+
+  document.getElementById('fileInput').value = '';
+  document.querySelector('[data-tab="clean"]').disabled = true;
+  document.querySelector('[data-tab="history"]').disabled = true;
+
+  updateUI();
+
+  dbDelete('session');
+  switchTab('upload');
+}
+
+// ============================================================
+// PRICING MODAL
+// ============================================================
+function showPricing(plan) {
+  document.getElementById('pricingModal').classList.add('open');
+}
+function closePricing() {
+  document.getElementById('pricingModal').classList.remove('open');
+}
+// Close modal on overlay click
+document.getElementById('pricingModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) closePricing();
+});
+
+// ============================================================
+// UTILITY
+// ============================================================
+function formatNumber(n) {
+  return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function formatFileSize(bytes) {
+  if (!bytes) return '';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+// ============================================================
+// DATA QUALITY ANALYSIS
+// ============================================================
+
+function detectColumnTypes() {
+  var types = {};
+  for (var c = 0; c < state.headers.length; c++) {
+    var values = state.data.map(function(row) { return row[c]; }).filter(function(v) { return v !== '' && v !== null && v !== undefined; });
+    if (values.length === 0) { types[c] = 'str'; continue; }
+
+    // Check boolean
+    var boolVals = new Set(values.map(function(v) { return String(v).toLowerCase().trim(); }));
+    if (boolVals.size <= 2 && values.every(function(v) { return ['true','false','yes','no','0','1',''].indexOf(String(v).toLowerCase().trim()) !== -1; })) {
+      types[c] = 'bool'; continue;
+    }
+
+    // Check number
+    var numCount = values.filter(function(v) { var n = parseFloat(String(v).replace(/[,$%]/g,'')); return !isNaN(n); }).length;
+    if (numCount === values.length) { types[c] = 'num'; continue; }
+
+    // Check date
+    var dateCount = values.filter(function(v) { return !isNaN(new Date(v).getTime()); }).length;
+    if (dateCount / values.length > 0.5) { types[c] = 'date'; continue; }
+
+    types[c] = 'str';
+  }
+  return types;
+}
+
+function computeColumnStats(colIdx) {
+  var values = state.data.map(function(row) { return parseFloat(String(row[colIdx]).replace(/[,$%]/g, '')); }).filter(function(v) { return !isNaN(v); });
+  if (values.length === 0) return null;
+  values.sort(function(a, b) { return a - b; });
+  var sum = values.reduce(function(a, b) { return a + b; }, 0);
+  var mean = sum / values.length;
+  var median = values.length % 2 === 0 ? (values[values.length / 2 - 1] + values[values.length / 2]) / 2 : values[Math.floor(values.length / 2)];
+  var freq = {}, mode = values[0], maxFreq = 1;
+  for (var k = 0; k < values.length; k++) {
+    var v = values[k];
+    freq[v] = (freq[v] || 0) + 1;
+    if (freq[v] > maxFreq) { maxFreq = freq[v]; mode = v; }
+  }
+  var variance = values.reduce(function(s, vv) { return s + (vv - mean) * (vv - mean); }, 0) / values.length;
+  var stddev = Math.sqrt(variance);
+  return { mean: mean, median: median, mode: mode, stddev: stddev, min: values[0], max: values[values.length - 1], count: values.length };
+}
+
+function computeColumnModeString(colIdx) {
+  var values = state.data.map(function(row) { return row[colIdx]; }).filter(function(v) { return v !== '' && v !== null && v !== undefined; });
+  if (values.length === 0) return '';
+  var freq = {}, mode = values[0], maxFreq = 1;
+  for (var k = 0; k < values.length; k++) {
+    var v = values[k];
+    freq[v] = (freq[v] || 0) + 1;
+    if (freq[v] > maxFreq) { maxFreq = freq[v]; mode = v; }
+  }
+  return mode;
+}
+
+function detectOutliers(columnTypes) {
+  var outliers = new Set();
+  if (!columnTypes) columnTypes = detectColumnTypes();
+  for (var c = 0; c < state.headers.length; c++) {
+    if (columnTypes[c] !== 'num') continue;
+    var vals = [];
+    for (var r = 0; r < state.data.length; r++) {
+      var nv = parseFloat(String(state.data[r][c]).replace(/[,$%]/g, ''));
+      if (!isNaN(nv)) vals.push({ val: nv, idx: r });
+    }
+    if (vals.length < 3) continue;
+    var nums = vals.map(function(v) { return v.val; });
+    var sum = nums.reduce(function(a, b) { return a + b; }, 0);
+    var mean = sum / nums.length;
+    var variance = nums.reduce(function(s, vv) { return s + (vv - mean) * (vv - mean); }, 0) / (nums.length - 1);
+    var stddev = Math.sqrt(variance);
+    if (stddev === 0) continue;
+    for (var j = 0; j < vals.length; j++) {
+      if (Math.abs(vals[j].val - mean) > 3 * stddev) {
+        outliers.add(vals[j].idx + ',' + c);
+      }
+    }
+  }
+  return outliers;
+}
+
+function findDuplicateRows() {
+  var seen = new Map();
+  var dupIndices = new Set();
+  state.data.forEach(function(row, i) {
+    var key = row.join('|||');
+    if (seen.has(key)) { dupIndices.add(i); dupIndices.add(seen.get(key)); }
+    else { seen.set(key, i); }
+  });
+  return dupIndices;
+}
+
+function countEmptyCells() {
+  var counts = [];
+  for (var c = 0; c < state.headers.length; c++) {
+    counts.push(state.data.filter(function(row) { return row[c] === '' || row[c] === null || row[c] === undefined; }).length);
+  }
+  return counts;
+}
+
+function computeDataQuality() {
+  return {
+    columnTypes: detectColumnTypes(),
+    emptyCounts: countEmptyCells(),
+    outliers: detectOutliers(),
+    duplicateRows: findDuplicateRows(),
+  };
+}
+
+function getTypeLabel(type) {
+  var labels = { num: '123', str: 'abc', date: 'date', bool: 'bool' };
+  return labels[type] || 'str';
+}
+
+// ============================================================
+// FILL EMPTY VALUES
+// ============================================================
+
+function toggleFillEmptyInput() {
+  var method = document.getElementById('fillEmptyMethod').value;
+  document.getElementById('fillEmptyTextRow').style.display = method === 'text' ? 'block' : 'none';
+}
+
+function fillEmptyValues() {
+  if (state.data.length === 0) return;
+  var colIdx = parseInt(document.getElementById('fillEmptyCol').value);
+  var method = document.getElementById('fillEmptyMethod').value;
+  var colName = state.headers[colIdx];
+  var columnTypes = detectColumnTypes();
+  var fillValue;
+
+  switch (method) {
+    case 'zero':
+      fillValue = '0';
+      break;
+    case 'mean':
+      if (columnTypes[colIdx] !== 'num') { showToast('Mean is only available for numeric columns.', 'error'); return; }
+      var stats = computeColumnStats(colIdx);
+      if (!stats) { showToast('No numeric values found in column.', 'error'); return; }
+      fillValue = String(Math.round(stats.mean * 100) / 100);
+      break;
+    case 'median':
+      if (columnTypes[colIdx] !== 'num') { showToast('Median is only available for numeric columns.', 'error'); return; }
+      var stats = computeColumnStats(colIdx);
+      if (!stats) { showToast('No numeric values found in column.', 'error'); return; }
+      fillValue = String(Math.round(stats.median * 100) / 100);
+      break;
+    case 'mode':
+      fillValue = computeColumnModeString(colIdx);
+      if (fillValue === '') { showToast('No values found in column.', 'error'); return; }
+      break;
+    case 'text':
+      fillValue = document.getElementById('fillEmptyText').value;
+      if (fillValue === '') { showToast('Please enter a custom fill value.', 'error'); return; }
+      break;
+    default:
+      return;
+  }
+
+  var filled = 0;
+  var newData = state.data.map(function(row) {
+    var newRow = row.slice();
+    if (newRow[colIdx] === '' || newRow[colIdx] === null || newRow[colIdx] === undefined) {
+      newRow[colIdx] = fillValue;
+      filled++;
+    }
+    return newRow;
+  });
+
+  if (filled === 0) { showToast('No empty cells found in "' + colName + '".', 'info'); return; }
+  recordAndApply('Filled ' + filled + ' empty cell' + (filled > 1 ? 's' : '') + ' in "' + colName + '" with ' + method, state.headers, newData);
+}
+
+// ============================================================
+// FULL DUPLICATE ROW REMOVAL
+// ============================================================
+
+function removeFullDuplicateRows() {
+  if (state.data.length === 0) return;
+  var seen = new Set();
+  var newData = [];
+  for (var i = 0; i < state.data.length; i++) {
+    var key = state.data[i].join('|||');
+    if (!seen.has(key)) { seen.add(key); newData.push(state.data[i].slice()); }
+  }
+  var removed = state.data.length - newData.length;
+  if (removed === 0) { showToast('No duplicate rows found.', 'info'); return; }
+  recordAndApply('Removed ' + removed + ' duplicate row' + (removed > 1 ? 's' : ''), state.headers, newData);
+}
+
+// ============================================================
+// DATA PROFILE & DUPLICATE INFO UPDATES
+// ============================================================
+
+function updateDataProfile(dq) {
+  var el = document.getElementById('dataProfileContent');
+  if (!el) return;
+  if (!dq) { if (state.data.length > 0) dq = computeDataQuality(); else { el.innerHTML = '<div style="color:var(--text-muted);font-size:12px;">Load data to see column profile.</div>'; return; } }
+  if (state.headers.length === 0) { el.innerHTML = '<div style="color:var(--text-muted);font-size:12px;">No data loaded.</div>'; return; }
+
+  var html = '<div class="dq-heder"><span class="dq-type">Type</span><span class="dq-name">Column</span><span class="dq-empty">Empty</span></div>';
+  for (var c = 0; c < state.headers.length; c++) {
+    var typeLabel = getTypeLabel(dq.columnTypes[c]);
+    var emptyCount = dq.emptyCounts[c];
+    var name = state.headers[c];
+    html += '<div class="dq-row">';
+    html += '<span class="dq-type">' + typeLabel + '</span>';
+    html += '<span class="dq-name" title="' + name.replace(/"/g, '&quot;') + '">' + name + '</span>';
+    html += '<span class="dq-empty">' + (emptyCount > 0 ? emptyCount + ' empty' : '') + '</span>';
+    html += '</div>';
+  }
+
+  var totalDups = dq.duplicateRows.size;
+  var totalOutliers = dq.outliers.size;
+  if (totalDups > 0 || totalOutliers > 0) {
+    html += '<div style="border-top:1px solid var(--border-color);margin-top:6px;padding-top:6px;">';
+    if (totalDups > 0) html += '<div style="color:var(--warning);font-size:10px;">&#9888; ' + totalDups + ' duplicate row' + (totalDups > 1 ? 's' : '') + '</div>';
+    if (totalOutliers > 0) html += '<div style="color:var(--danger);font-size:10px;">&#9888; ' + totalOutliers + ' outlier cell' + (totalOutliers > 1 ? 's' : '') + '</div>';
+    html += '</div>';
+  }
+
+  el.innerHTML = html;
+}
+
+function updateDuplicateInfo(dq) {
+  var dupSummary = document.getElementById('dupSummary');
+  var dupCount = document.getElementById('dupCount');
+  var removeBtn = document.getElementById('removeDupRowsBtn');
+  if (!dupSummary || !dupCount || !removeBtn) return;
+  if (state.data.length === 0) { dupSummary.style.display = 'none'; removeBtn.disabled = true; return; }
+  if (!dq) dq = computeDataQuality();
+  removeBtn.disabled = dq.duplicateRows.size === 0;
+  if (dq.duplicateRows.size > 0) {
+    dupSummary.style.display = 'block';
+    dupCount.innerHTML = 'Found <strong style="color:var(--warning)">' + dq.duplicateRows.size + '</strong> row' + (dq.duplicateRows.size > 1 ? 's' : '') + ' that ' + (dq.duplicateRows.size > 1 ? 'are' : 'is') + ' a duplicate.';
+  } else {
+    dupSummary.style.display = 'block';
+    dupCount.innerHTML = 'No duplicate rows found. &#10003;';
+  }
+}
+
+// ============================================================
+// KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    if (e.shiftKey) {
+      e.preventDefault();
+      redo();
+    } else {
+      e.preventDefault();
+      undo();
+    }
+  }
+});
+
+// ============================================================
+// INIT
+// ============================================================
+async function init() {
+  setupUpload();
+
+  // Restore previous session
+  const restored = await restoreState();
+  if (restored) {
+    updateUI();
+    document.querySelector('[data-tab="clean"]').disabled = false;
+    document.querySelector('[data-tab="history"]').disabled = false;
+    switchTab('clean');
+    showToast(`Restored previous session: "${state.fileName}"`, 'info');
+  }
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DevSnap - 开发者代码截图美化工具</title>
+  <meta name="description" content="为开发者打造的代码截图美化工具，粘贴代码、自动高亮、导出精美 PNG">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <!-- highlight.js core (theme loaded dynamically) -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/vs2015.min.css" id="hljs-theme">
+
+  <!-- html2canvas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js" defer></script>
+  <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js" defer></script>
+
+<style>
+/* ============================================================
+   CSS RESET & BASE
+   ============================================================ */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg-primary: #0a0a0f;
+    --bg-secondary: #12121a;
+    --bg-tertiary: #1a1a28;
+    --bg-card: #181825;
+    --border: #252538;
+    --border-light: #2a2a40;
+    --text-primary: #e2e2f0;
+    --text-secondary: #8989a8;
+    --text-muted: #5c5c7a;
+    --accent: #cba6f7;
+    --accent-hover: #dbb9ff;
+    --accent-dim: #7c5c9e;
+    --green: #a6e3a1;
+    --red: #f38b8b;
+    --yellow: #f9e2af;
+    --surface: #1e1e30;
+    --radius: 10px;
+    --radius-sm: 6px;
+    --radius-lg: 16px;
+    --shadow: 0 8px 32px rgba(0,0,0,0.4);
+    --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+    --transition: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  html { height: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100%;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  button { cursor: pointer; font-family: inherit; border: none; background: none; color: inherit; }
+  input, select, textarea { font-family: inherit; color: inherit; background: none; border: none; outline: none; }
+  input[type="range"] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 2px; background: var(--border); outline: none; }
+  input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg-secondary); transition: transform var(--transition); }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: var(--accent); cursor: pointer; border: 2px solid var(--bg-secondary); }
+  input[type="color"] { -webkit-appearance: none; appearance: none; width: 32px; height: 32px; border-radius: var(--radius-sm); cursor: pointer; border: 2px solid var(--border); padding: 0; }
+  input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type="color"]::-webkit-color-swatch { border: none; border-radius: 4px; }
+  select {
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 6px 28px 6px 10px;
+    font-size: 13px;
+    color: var(--text-primary);
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%238989a8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    transition: border-color var(--transition);
+  }
+  select:hover { border-color: var(--accent-dim); }
+  select:focus { border-color: var(--accent); }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+/* ============================================================
+   APP LAYOUT
+   ============================================================ */
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    max-height: 100vh;
+  }
+
+  /* --- Header --- */
+  .app-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+    height: 52px;
+    min-height: 52px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-secondary);
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 18px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+  }
+  .logo-icon {
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, var(--accent), #7c5c9e);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .logo-sub {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    letter-spacing: 0;
+    margin-left: 2px;
+  }
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* --- Body --- */
+  .app-body {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* --- Sidebar (Left) --- */
+  .sidebar {
+    width: 380px;
+    min-width: 380px;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    background: var(--bg-secondary);
+  }
+
+  /* --- Main (Right) --- */
+  .main-content {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg-primary);
+  }
+
+/* ============================================================
+   SIDEBAR — INPUT SECTION
+   ============================================================ */
+  .input-section {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    padding: 16px;
+    min-height: 0;
+  }
+  .input-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .input-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .input-label-badge {
+    font-size: 10px;
+    font-weight: 500;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    padding: 2px 8px;
+    border-radius: 10px;
+  }
+  .code-textarea {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+    padding: 14px 16px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    resize: none;
+    tab-size: 2;
+    transition: border-color var(--transition);
+  }
+  .code-textarea:focus {
+    border-color: var(--accent-dim);
+    box-shadow: 0 0 0 3px rgba(203, 166, 247, 0.08);
+  }
+  .code-textarea::placeholder { color: var(--text-muted); }
+
+  .input-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    gap: 8px;
+  }
+  .input-footer .lang-select {
+    min-width: 130px;
+  }
+
+  .char-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 500;
+  }
+
+/* ============================================================
+   SIDEBAR — PRESETS
+   ============================================================ */
+  .presets-section {
+    padding: 12px 16px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .section-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-secondary);
+    margin-bottom: 10px;
+  }
+  .preset-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .preset-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    transition: all var(--transition);
+    text-align: left;
+  }
+  .preset-btn:hover {
+    border-color: var(--accent-dim);
+    color: var(--text-primary);
+    background: var(--bg-tertiary);
+  }
+  .preset-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(203, 166, 247, 0.08);
+  }
+  .preset-dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1.5px solid rgba(255,255,255,0.1);
+  }
+
+/* ============================================================
+   MAIN — PREVIEW AREA
+   ============================================================ */
+  .preview-area {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    overflow: auto;
+    min-height: 0;
+    position: relative;
+  }
+
+  .preview-viewport {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 100%;
+    width: 100%;
+  }
+
+  /* The actual "screenshot" preview */
+  #preview {
+    display: inline-block;
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .preview-inner {
+    position: relative;
+    overflow: hidden;
+    font-family: var(--font-mono);
+  }
+
+  /* Window title bar */
+  .window-bar {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    background: rgba(0,0,0,0.25);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .window-controls {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  /* macOS dots */
+  .window-controls.macos .dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    transition: opacity 0.15s;
+  }
+  .window-controls.macos .dot.red    { background: #ff5f57; border: 0.5px solid rgba(0,0,0,0.15); }
+  .window-controls.macos .dot.yellow { background: #ffbd2e; border: 0.5px solid rgba(0,0,0,0.15); }
+  .window-controls.macos .dot.green  { background: #28c840; border: 0.5px solid rgba(0,0,0,0.15); }
+
+  /* Windows buttons */
+  .window-controls.windows .win-btn {
+    width: 14px;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 9px;
+    color: rgba(255,255,255,0.7);
+    background: rgba(255,255,255,0.06);
+    border-radius: 2px;
+    transition: background 0.15s;
+  }
+  .window-controls.windows .win-btn:hover { background: rgba(255,255,255,0.12); }
+  .window-controls.windows .win-btn.close { color: var(--red); }
+
+  .window-title {
+    flex: 1;
+    text-align: center;
+    font-size: 12px;
+    color: rgba(255,255,255,0.45);
+    font-family: var(--font);
+    font-weight: 500;
+    margin: 0 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Code display inside preview */
+  .code-display {
+    overflow: auto;
+  }
+  .code-display pre {
+    margin: 0;
+    padding: 0;
+    background: transparent !important;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: 1.65;
+  }
+  .code-display code {
+    background: transparent !important;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: 1.65;
+    padding: 0 !important;
+  }
+  .code-display .hljs { background: transparent !important; padding: 0 !important; }
+
+  /* Checkerboard background for transparent areas */
+  .preview-checker {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(45deg, rgba(255,255,255,0.03) 25%, transparent 25%),
+      linear-gradient(-45deg, rgba(255,255,255,0.03) 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, rgba(255,255,255,0.03) 75%),
+      linear-gradient(-45deg, transparent 75%, rgba(255,255,255,0.03) 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+/* ============================================================
+   MAIN — CONTROLS PANEL
+   ============================================================ */
+  .controls-panel {
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+    padding: 0 20px;
+    max-height: 340px;
+    overflow-y: auto;
+  }
+  .controls-inner {
+    display: flex;
+    gap: 24px;
+    padding: 14px 0;
+    flex-wrap: wrap;
+  }
+  .control-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 140px;
+    flex-shrink: 0;
+  }
+  .control-group-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    color: var(--text-muted);
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .control-row.wrap { flex-wrap: wrap; }
+  .control-value {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    min-width: 32px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Theme selector buttons */
+  .theme-grid {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .theme-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    transition: all var(--transition);
+  }
+  .theme-btn:hover {
+    border-color: var(--accent-dim);
+    color: var(--text-primary);
+  }
+  .theme-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(203, 166, 247, 0.1);
+  }
+  .theme-swatch {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    border: 1px solid rgba(255,255,255,0.15);
+  }
+
+  /* Window style toggle */
+  .window-style-group {
+    display: flex;
+    gap: 4px;
+  }
+  .window-style-btn {
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 500;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    transition: all var(--transition);
+  }
+  .window-style-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+  .window-style-btn:last-child  { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+  .window-style-btn:only-child  { border-radius: var(--radius-sm); }
+  .window-style-btn:hover { border-color: var(--accent-dim); color: var(--text-primary); }
+  .window-style-btn.active { border-color: var(--accent); color: var(--accent); background: rgba(203, 166, 247, 0.1); }
+
+  /* Toggle switch */
+  /* Size preset buttons */
+  .size-preset-group {
+    display: flex;
+    gap: 4px;
+  }
+  .size-preset-btn {
+    width: 34px;
+    height: 28px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-radius: var(--radius-sm);
+    transition: all var(--transition);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .size-preset-btn:hover {
+    border-color: var(--accent-dim);
+    color: var(--text-primary);
+  }
+  .size-preset-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(203, 166, 247, 0.1);
+  }
+
+  /* Line numbers layout */
+  .code-lines-container {
+    display: flex;
+    flex-direction: row;
+    overflow: auto;
+  }
+  .line-numbers {
+    text-align: right;
+    padding: 0 14px 0 0;
+    user-select: none;
+    -webkit-user-select: none;
+    flex-shrink: 0;
+    border-right: 1px solid rgba(255,255,255,0.06);
+    margin-right: 14px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: 1.65;
+  }
+  .line-numbers.hidden {
+    display: none;
+  }
+  .line-numbers span {
+    display: block;
+    color: rgba(255,255,255,0.2);
+    line-height: 1.65;
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  .toggle {
+    position: relative;
+    width: 36px;
+    height: 20px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  .toggle input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all var(--transition);
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    background: var(--text-muted);
+    border-radius: 50%;
+    transition: all var(--transition);
+  }
+  .toggle input:checked + .toggle-track {
+    background: rgba(203, 166, 247, 0.2);
+    border-color: var(--accent);
+  }
+  .toggle input:checked + .toggle-track::after {
+    left: 18px;
+    background: var(--accent);
+  }
+
+  /* Gradient sub-controls */
+  .gradient-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+  }
+  .gradient-controls .color-pair {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  /* Export buttons */
+  .btn-export {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    background: linear-gradient(135deg, var(--accent), #9a7bc7);
+    color: #0a0a0f;
+    font-weight: 600;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+    transition: all var(--transition);
+    white-space: nowrap;
+    height: 34px;
+  }
+  .btn-export:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(203, 166, 247, 0.3);
+  }
+  .btn-export:active {
+    transform: translateY(0);
+  }
+  .btn-export-icon { font-size: 15px; }
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+  @media (max-width: 1000px) {
+    .app-body { flex-direction: column; }
+    .sidebar { width: 100%; min-width: 0; max-height: 40vh; border-right: none; border-bottom: 1px solid var(--border); }
+    .preview-area { padding: 16px; }
+    .controls-panel { max-height: none; }
+    .controls-inner { gap: 16px; }
+  }
+  @media (max-width: 600px) {
+    .preset-grid { grid-template-columns: 1fr; }
+    .controls-inner { flex-direction: column; gap: 12px; }
+    .app-header { padding: 0 12px; }
+    .sidebar { padding: 0; }
+    .input-section { padding: 12px; }
+  }
+
+/* ============================================================
+   ANIMATIONS
+   ============================================================ */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .preset-btn, .theme-btn, .window-style-btn {
+    animation: fadeIn 0.3s ease both;
+  }
+  .preset-btn:nth-child(2) { animation-delay: 0.03s; }
+  .preset-btn:nth-child(3) { animation-delay: 0.06s; }
+  .preset-btn:nth-child(4) { animation-delay: 0.09s; }
+  .preset-btn:nth-child(5) { animation-delay: 0.12s; }
+
+  /* Toast notification */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    padding: 10px 20px;
+    border-radius: var(--radius);
+    font-size: 13px;
+    font-weight: 500;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    z-index: 999;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header class="app-header">
+    <div class="logo">
+      <div class="logo-icon">&lt;/&gt;</div>
+      DevSnap
+      <span class="logo-sub">Code Snapshot</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-export" id="exportPngBtn">
+        <span class="btn-export-icon">&#x2193;</span>
+        PNG
+      </button>
+      <button class="btn-export" id="exportSvgBtn">
+        <span class="btn-export-icon">&#x2B21;</span>
+        SVG
+      </button>
+      <button class="btn-export" id="copyBtn">
+        <span class="btn-export-icon">&#x1F4CB;</span>
+        复制
+      </button>
+    </div>
+  </header>
+
+  <!-- Body -->
+  <div class="app-body">
+
+    <!-- ===== SIDEBAR ===== -->
+    <aside class="sidebar">
+      <!-- Code Input -->
+      <div class="input-section">
+        <div class="input-header">
+          <span class="input-label">
+            代码输入
+            <span class="input-label-badge" id="detectedLang">等待输入</span>
+          </span>
+          <select id="languageSelect" class="lang-select" title="语言选择（Auto = 自动检测）">
+            <option value="auto">Auto  (自动检测)</option>
+            <option value="javascript">JavaScript</option>
+            <option value="typescript">TypeScript</option>
+            <option value="python">Python</option>
+            <option value="java">Java</option>
+            <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="cpp">C++</option>
+            <option value="csharp">C#</option>
+            <option value="ruby">Ruby</option>
+            <option value="php">PHP</option>
+            <option value="swift">Swift</option>
+            <option value="kotlin">Kotlin</option>
+            <option value="html">HTML</option>
+            <option value="css">CSS</option>
+            <option value="sql">SQL</option>
+            <option value="bash">Shell</option>
+            <option value="yaml">YAML</option>
+            <option value="json">JSON</option>
+            <option value="markdown">Markdown</option>
+          </select>
+        </div>
+        <textarea id="codeInput" class="code-textarea" spellcheck="false" placeholder="在此粘贴代码，或直接输入..."></textarea>
+        <div class="input-footer">
+          <div class="char-count" id="charCount">0 字符</div>
+        </div>
+      </div>
+
+      <!-- Presets -->
+      <div class="presets-section">
+        <div class="section-title">预设模板</div>
+        <div class="preset-grid" id="presetGrid">
+          <button class="preset-btn active" data-preset="dracula-pro">
+            <span class="preset-dot" style="background:linear-gradient(135deg,#282a36,#1e1e2e)"></span>
+            Dracula Pro
+          </button>
+          <button class="preset-btn" data-preset="github-clean">
+            <span class="preset-dot" style="background:linear-gradient(135deg,#0d1117,#161b22)"></span>
+            GitHub Clean
+          </button>
+          <button class="preset-btn" data-preset="vs-code">
+            <span class="preset-dot" style="background:linear-gradient(135deg,#1e1e1e,#2d2d2d)"></span>
+            VS Code
+          </button>
+          <button class="preset-btn" data-preset="one-dark">
+            <span class="preset-dot" style="background:linear-gradient(135deg,#282c34,#21252b)"></span>
+            One Dark
+          </button>
+          <button class="preset-btn" data-preset="nord-frost">
+            <span class="preset-dot" style="background:linear-gradient(135deg,#2e3440,#3b4252)"></span>
+            Nord Frost
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ===== MAIN ===== -->
+    <main class="main-content">
+      <!-- Preview -->
+      <div class="preview-area" id="previewArea">
+        <div class="preview-viewport">
+          <div id="preview">
+            <div class="preview-checker"></div>
+            <div class="preview-inner" id="previewInner">
+              <div class="window-bar" id="windowBar">
+                <div class="window-controls macos" id="windowControls">
+                  <span class="dot red"></span>
+                  <span class="dot yellow"></span>
+                  <span class="dot green"></span>
+                </div>
+                <div class="window-title" id="windowTitle">untitled.ts</div>
+              </div>
+              <div class="code-display" id="codeDisplay">
+                <div class="code-lines-container" id="codeLinesContainer">
+                  <div class="line-numbers" id="lineNumbers"></div>
+                  <pre><code id="codePreview" class="hljs"></code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="controls-panel" id="controlsPanel">
+        <div class="controls-inner">
+
+          <!-- Theme -->
+          <div class="control-group">
+            <span class="control-group-label">主题</span>
+            <div class="theme-grid" id="themeGrid">
+              <button class="theme-btn active" data-theme="dracula"><span class="theme-swatch" style="background:#ff79c6"></span>Dracula</button>
+              <button class="theme-btn" data-theme="monokai"><span class="theme-swatch" style="background:#f92672"></span>Monokai</button>
+              <button class="theme-btn" data-theme="nord"><span class="theme-swatch" style="background:#88c0d0"></span>Nord</button>
+              <button class="theme-btn" data-theme="solarized-dark"><span class="theme-swatch" style="background:#268bd2"></span>Solarized Dark</button>
+              <button class="theme-btn" data-theme="solarized-light"><span class="theme-swatch" style="background:#cb4b16"></span>Solarized Light</button>
+              <button class="theme-btn" data-theme="github-dark"><span class="theme-swatch" style="background:#58a6ff"></span>GitHub Dark</button>
+              <button class="theme-btn" data-theme="one-dark-pro"><span class="theme-swatch" style="background:#61afef"></span>One Dark Pro</button>
+              <button class="theme-btn" data-theme="material"><span class="theme-swatch" style="background:#80cbc4"></span>Material</button>
+              <button class="theme-btn" data-theme="synthwave-84"><span class="theme-swatch" style="background:#f92aad"></span>Synthwave 84</button>
+              <button class="theme-btn" data-theme="cobalt2"><span class="theme-swatch" style="background:#ffc600"></span>Cobalt2</button>
+              <button class="theme-btn" data-theme="vs-code"><span class="theme-swatch" style="background:#569cd6"></span>VS Code</button>
+            </div>
+          </div>
+
+          <!-- Background -->
+          <div class="control-group">
+            <span class="control-group-label">背景</span>
+            <div class="control-row">
+              <input type="color" id="bgColor" value="#1e1e2e">
+              <div class="toggle" id="gradientToggle">
+                <input type="checkbox" id="gradientCheck">
+                <div class="toggle-track" title="启用渐变"></div>
+              </div>
+              <span style="font-size:10px;color:var(--text-muted)">渐变</span>
+            </div>
+            <div class="gradient-controls" id="gradientControls" style="display:none">
+              <div class="color-pair">
+                <span>始</span>
+                <input type="color" id="gradientStart" value="#1e1e2e">
+              </div>
+              <div class="color-pair">
+                <span>终</span>
+                <input type="color" id="gradientEnd" value="#2d2b55">
+              </div>
+            </div>
+          </div>
+
+          <!-- Window Controls Style -->
+          <div class="control-group">
+            <span class="control-group-label">窗口按钮</span>
+            <div class="window-style-group" id="windowStyleGroup">
+              <button class="window-style-btn active" data-style="macos">macOS</button>
+              <button class="window-style-btn" data-style="windows">Windows</button>
+              <button class="window-style-btn" data-style="none">无</button>
+            </div>
+          </div>
+
+          <!-- Border Radius -->
+          <div class="control-group">
+            <span class="control-group-label">圆角</span>
+            <div class="control-row">
+              <input type="range" id="borderRadius" min="0" max="32" value="16" step="1">
+              <span class="control-value" id="borderRadiusVal">16px</span>
+            </div>
+          </div>
+
+          <!-- Padding -->
+          <div class="control-group">
+            <span class="control-group-label">内边距</span>
+            <div class="control-row">
+              <input type="range" id="padding" min="16" max="64" value="32" step="2">
+              <span class="control-value" id="paddingVal">32px</span>
+            </div>
+          </div>
+
+          <!-- Font Size -->
+          <div class="control-group">
+            <span class="control-group-label">字体大小</span>
+            <div class="control-row">
+              <div class="size-preset-group" id="sizePresetGroup">
+                <button class="size-preset-btn" data-size="12">S</button>
+                <button class="size-preset-btn active" data-size="16">M</button>
+                <button class="size-preset-btn" data-size="20">L</button>
+                <button class="size-preset-btn" data-size="24">XL</button>
+              </div>
+            </div>
+            <div class="control-row">
+              <input type="range" id="fontSize" min="10" max="32" value="16" step="1">
+              <span class="control-value" id="fontSizeVal">16px</span>
+            </div>
+          </div>
+
+          <!-- Line Numbers -->
+          <div class="control-group">
+            <span class="control-group-label">行号</span>
+            <div class="control-row">
+              <div class="toggle" id="lineNumbersToggle">
+                <input type="checkbox" id="lineNumbersCheck" checked>
+                <div class="toggle-track" title="显示行号"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Shadow -->
+          <div class="control-group">
+            <span class="control-group-label">阴影</span>
+            <div class="control-row">
+              <div class="toggle" id="shadowToggle">
+                <input type="checkbox" id="shadowCheck" checked>
+                <div class="toggle-track" title="开关阴影"></div>
+              </div>
+            </div>
+            <div class="control-row">
+              <input type="range" id="shadowIntensity" min="0" max="50" value="25" step="1">
+              <span class="control-value" id="shadowIntensityVal">25</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   CONFIGURATION
+   ============================================================ */
+const THEME_FILES = {
+  dracula:        'dracula',
+  monokai:        'monokai-sublime',
+  nord:           'nord',
+  'solarized-dark':  'solarized-dark',
+  'solarized-light': 'solarized-light',
+  'github-dark':  'github-dark',
+  'one-dark-pro': 'atom-one-dark',
+  material:       'material-darker',
+  'synthwave-84': 'atom-one-dark',
+  cobalt2:        'cobalt',
+  'vs-code':      'vs2015',
+};
+
+const THEME_META = {
+  dracula:        { label: 'Dracula',        swatch: '#ff79c6', bg: '#282a36' },
+  monokai:        { label: 'Monokai',        swatch: '#f92672', bg: '#272822' },
+  nord:           { label: 'Nord',           swatch: '#88c0d0', bg: '#2e3440' },
+  'solarized-dark':  { label: 'Solarized Dark',  swatch: '#268bd2', bg: '#002b36' },
+  'solarized-light': { label: 'Solarized Light', swatch: '#cb4b16', bg: '#fdf6e3' },
+  'github-dark':  { label: 'GitHub Dark',    swatch: '#58a6ff', bg: '#0d1117' },
+  'one-dark-pro': { label: 'One Dark Pro',   swatch: '#61afef', bg: '#282c34' },
+  material:       { label: 'Material',       swatch: '#80cbc4', bg: '#263238' },
+  'synthwave-84': { label: 'Synthwave 84',   swatch: '#f92aad', bg: '#2b213a' },
+  cobalt2:        { label: 'Cobalt2',        swatch: '#ffc600', bg: '#193549' },
+  'vs-code':      { label: 'VS Code',        swatch: '#569cd6', bg: '#1e1e1e' },
+};
+
+const SAMPLE_CODE = `import { useState, useEffect } from 'react';
+
+interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: 'admin' | 'user';
+  createdAt: string;
+}
+
+async function fetchUsers(): Promise<User[]> {
+  const response = await fetch('/api/users');
+  if (!response.ok) {
+    throw new Error(\`HTTP \${response.status}\`);
+  }
+  return response.json();
+}
+
+// LRU cache with 5-minute TTL
+const cache = new Map<string, { data: User[]; ts: number }>();
+
+async function getUsers(force = false): Promise<User[]> {
+  const key = 'users';
+  const entry = cache.get(key);
+
+  if (!force && entry && Date.now() - entry.ts < 300_000) {
+    console.log('[cache] returning cached users');
+    return entry.data;
+  }
+
+  const users = await fetchUsers();
+  cache.set(key, { data: users, ts: Date.now() });
+  console.log('[cache] refreshed');
+  return users;
+}
+
+export { getUsers, fetchUsers };
+export type { User };`;
+
+const PRESETS = {
+  'dracula-pro': {
+    label: 'Dracula Pro',
+    theme: 'dracula',
+    bgColor: '#282a36',
+    useGradient: false,
+    gradientStart: '#282a36',
+    gradientEnd: '#1e1e2e',
+    showShadow: true,
+    shadowIntensity: 25,
+    borderRadius: 16,
+    padding: 32,
+    windowStyle: 'macos',
+    fontSize: 16,
+    showLineNumbers: true,
+  },
+  'github-clean': {
+    label: 'GitHub Clean',
+    theme: 'github-dark',
+    bgColor: '#0d1117',
+    useGradient: false,
+    gradientStart: '#0d1117',
+    gradientEnd: '#161b22',
+    showShadow: true,
+    shadowIntensity: 18,
+    borderRadius: 12,
+    padding: 28,
+    windowStyle: 'none',
+    fontSize: 16,
+    showLineNumbers: true,
+  },
+  'vs-code': {
+    label: 'VS Code',
+    theme: 'vs-code',
+    bgColor: '#1e1e1e',
+    useGradient: true,
+    gradientStart: '#1e1e1e',
+    gradientEnd: '#2d2d2d',
+    showShadow: true,
+    shadowIntensity: 22,
+    borderRadius: 14,
+    padding: 30,
+    windowStyle: 'macos',
+    fontSize: 16,
+    showLineNumbers: true,
+  },
+  'one-dark': {
+    label: 'One Dark',
+    theme: 'one-dark-pro',
+    bgColor: '#282c34',
+    useGradient: false,
+    gradientStart: '#282c34',
+    gradientEnd: '#21252b',
+    showShadow: true,
+    shadowIntensity: 20,
+    borderRadius: 10,
+    padding: 34,
+    windowStyle: 'windows',
+    fontSize: 16,
+    showLineNumbers: true,
+  },
+  'nord-frost': {
+    label: 'Nord Frost',
+    theme: 'nord',
+    bgColor: '#2e3440',
+    useGradient: false,
+    gradientStart: '#2e3440',
+    gradientEnd: '#3b4252',
+    showShadow: true,
+    shadowIntensity: 15,
+    borderRadius: 8,
+    padding: 26,
+    windowStyle: 'none',
+    fontSize: 16,
+    showLineNumbers: true,
+  },
+};
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  code: SAMPLE_CODE,
+  language: 'auto',
+  theme: 'dracula',
+  bgColor: '#282a36',
+  useGradient: false,
+  gradientStart: '#282a36',
+  gradientEnd: '#1e1e2e',
+  showShadow: true,
+  shadowIntensity: 25,
+  borderRadius: 16,
+  padding: 32,
+  windowStyle: 'macos',
+  fontSize: 16,
+  showLineNumbers: true,
+  activePreset: 'dracula-pro',
+};
+
+/* ============================================================
+   DOM REFS
+   ============================================================ */
+const $ = (sel) => document.querySelector(sel);
+const $$ = (sel) => document.querySelectorAll(sel);
+
+const dom = {
+  codeInput:        $('#codeInput'),
+  codePreview:      $('#codePreview'),
+  languageSelect:   $('#languageSelect'),
+  detectedLang:     $('#detectedLang'),
+  charCount:        $('#charCount'),
+  previewInner:     $('#previewInner'),
+  windowBar:        $('#windowBar'),
+  windowControls:   $('#windowControls'),
+  windowTitle:      $('#windowTitle'),
+  codeDisplay:      $('#codeDisplay'),
+  codeLinesContainer: $('#codeLinesContainer'),
+  lineNumbers:      $('#lineNumbers'),
+  themeGrid:        $('#themeGrid'),
+  themeBtns:        () => $$('#themeGrid .theme-btn'),
+  presetBtns:       () => $$('#presetGrid .preset-btn'),
+  bgColor:          $('#bgColor'),
+  gradientCheck:    $('#gradientCheck'),
+  gradientControls: $('#gradientControls'),
+  gradientStart:    $('#gradientStart'),
+  gradientEnd:      $('#gradientEnd'),
+  shadowCheck:      $('#shadowCheck'),
+  shadowIntensity:  $('#shadowIntensity'),
+  borderRadius:     $('#borderRadius'),
+  borderRadiusVal:  $('#borderRadiusVal'),
+  paddingSlider:    $('#padding'),
+  paddingVal:       $('#paddingVal'),
+  fontSize:         $('#fontSize'),
+  fontSizeVal:      $('#fontSizeVal'),
+  shadowIntensityVal: $('#shadowIntensityVal'),
+  windowStyleBtns:  () => $$('#windowStyleGroup .window-style-btn'),
+  exportPngBtn:     $('#exportPngBtn'),
+  exportSvgBtn:     $('#exportSvgBtn'),
+  copyBtn:          $('#copyBtn'),
+  previewArea:      $('#previewArea'),
+  lineNumbersCheck: $('#lineNumbersCheck'),
+  sizePresetGroup:  $('#sizePresetGroup'),
+  toast:            $('#toast'),
+};
+
+/* ============================================================
+   THEME MANAGEMENT
+   ============================================================ */
+let themeLoading = false;
+
+function setTheme(themeName) {
+  const cssFile = THEME_FILES[themeName];
+  if (!cssFile) return;
+
+  const link = document.getElementById('hljs-theme');
+  const newHref = `https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/${cssFile}.min.css`;
+
+  if (link.href === newHref) return;
+
+  themeLoading = true;
+  link.href = newHref;
+
+  // Re-highlight after theme loads
+  const oldLink = link;
+  const onLoad = () => {
+    themeLoading = false;
+    highlightCode();
+    oldLink.removeEventListener('load', onLoad);
+  };
+  link.addEventListener('load', onLoad);
+
+  // Fallback: if already cached, load event might not fire
+  setTimeout(() => {
+    if (themeLoading) {
+      themeLoading = false;
+      highlightCode();
+    }
+  }, 500);
+}
+
+/* ============================================================
+   HIGHLIGHTING
+   ============================================================ */
+function highlightCode() {
+  const code = dom.codePreview;
+  const raw = dom.codeInput.value;
+
+  let lang = dom.languageSelect.value;
+
+  try {
+    if (lang === 'auto') {
+      const result = hljs.highlightAuto(raw);
+      code.innerHTML = result.value;
+      dom.detectedLang.textContent = result.language || '无法识别';
+    } else {
+      const result = hljs.highlight(raw, { language: lang });
+      code.innerHTML = result.value;
+      dom.detectedLang.textContent = lang;
+    }
+  } catch (e) {
+    // Fallback: escape and display raw
+    code.textContent = raw;
+    dom.detectedLang.textContent = '高亮出错';
+  }
+}
+
+/* ============================================================
+   LINE NUMBERS
+   ============================================================ */
+function updateLineNumbers() {
+  const raw = dom.codeInput.value;
+  const lines = raw.split('\n');
+  const count = lines.length;
+  dom.lineNumbers.innerHTML = Array.from({ length: count }, (_, i) => `<span>${i + 1}</span>`).join('');
+  dom.lineNumbers.classList.toggle('hidden', !state.showLineNumbers);
+}
+
+/* ============================================================
+   PREVIEW UPDATE
+   ============================================================ */
+function updatePreview() {
+  const inner = dom.previewInner;
+
+  // Background
+  if (state.useGradient) {
+    inner.style.background = `linear-gradient(135deg, ${state.gradientStart}, ${state.gradientEnd})`;
+  } else {
+    inner.style.background = state.bgColor;
+  }
+
+  // Border radius
+  inner.style.borderRadius = state.borderRadius + 'px';
+
+  // Padding around code
+  dom.codeDisplay.style.padding = state.padding + 'px';
+
+  // Font size
+  dom.codePreview.style.fontSize = state.fontSize + 'px';
+  dom.codeDisplay.style.fontSize = state.fontSize + 'px';
+
+  // Shadow
+  if (state.showShadow) {
+    const intensity = state.shadowIntensity;
+    const opacity = Math.min(intensity / 100, 0.6);
+    inner.style.boxShadow = `0 ${4 + intensity * 0.5}px ${12 + intensity * 1.5}px rgba(0,0,0,${opacity})`;
+  } else {
+    inner.style.boxShadow = 'none';
+  }
+
+  // Window bar
+  const controlsContainer = dom.windowControls;
+  if (state.windowStyle === 'none') {
+    dom.windowBar.style.display = 'none';
+  } else {
+    dom.windowBar.style.display = 'flex';
+    controlsContainer.className = 'window-controls ' + state.windowStyle;
+
+    // Set window controls content
+    if (state.windowStyle === 'macos') {
+      controlsContainer.innerHTML = `
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>`;
+    } else {
+      controlsContainer.innerHTML = `
+        <span class="win-btn minimize">&#x2014;</span>
+        <span class="win-btn maximize">&#x25A1;</span>
+        <span class="win-btn close">&#x2715;</span>`;
+    }
+  }
+
+  // Determine file name for window title
+  const lang = dom.languageSelect.value;
+  const extMap = {
+    auto: 'ts', javascript: 'js', typescript: 'ts', python: 'py',
+    java: 'java', go: 'go', rust: 'rs', cpp: 'cpp', csharp: 'cs',
+    ruby: 'rb', php: 'php', swift: 'swift', kotlin: 'kt',
+    html: 'html', css: 'css', sql: 'sql', bash: 'sh',
+    yaml: 'yml', json: 'json', markdown: 'md',
+  };
+  const ext = extMap[lang] || 'txt';
+  dom.windowTitle.textContent = `code.${ext}`;
+
+  // Highlight code
+  highlightCode();
+
+  // Update line numbers
+  updateLineNumbers();
+}
+
+/* ============================================================
+   PRESETS
+   ============================================================ */
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+
+  state.activePreset = name;
+  Object.assign(state, p);
+
+  // Update UI controls to match state
+  syncControlsToState();
+  updatePreview();
+
+  // Update preset button active state
+  dom.presetBtns().forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.preset === name);
+  });
+
+  // Update theme buttons
+  dom.themeBtns().forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.theme === state.theme);
+  });
+
+  // Load theme CSS
+  setTheme(state.theme);
+}
+
+function syncControlsToState() {
+  dom.bgColor.value = state.bgColor;
+  dom.gradientCheck.checked = state.useGradient;
+  dom.gradientControls.style.display = state.useGradient ? 'flex' : 'none';
+  dom.gradientStart.value = state.gradientStart;
+  dom.gradientEnd.value = state.gradientEnd;
+  dom.shadowCheck.checked = state.showShadow;
+  dom.shadowIntensity.value = state.shadowIntensity;
+  dom.shadowIntensityVal.textContent = state.shadowIntensity;
+  dom.borderRadius.value = state.borderRadius;
+  dom.borderRadiusVal.textContent = state.borderRadius + 'px';
+  dom.paddingSlider.value = state.padding;
+  dom.paddingVal.textContent = state.padding + 'px';
+  dom.fontSize.value = state.fontSize;
+  dom.fontSizeVal.textContent = state.fontSize + 'px';
+  dom.lineNumbersCheck.checked = state.showLineNumbers;
+
+  // Font size preset buttons
+  document.querySelectorAll('#sizePresetGroup .size-preset-btn').forEach((btn) => {
+    btn.classList.toggle('active', parseInt(btn.dataset.size) === state.fontSize);
+  });
+
+  // Window style buttons
+  dom.windowStyleBtns().forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.style === state.windowStyle);
+  });
+}
+
+/* ============================================================
+   EXPORT — Shared Helpers
+   ============================================================ */
+async function ensureHtml2Canvas() {
+  await document.fonts.ready;
+  if (typeof html2canvas === 'undefined') {
+    await new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://html2canvas.hertzen.com/dist/html2canvas.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+}
+
+async function renderToCanvas() {
+  await ensureHtml2Canvas();
+
+  const preview = document.getElementById('previewInner');
+  const originalOverflow = preview.style.overflow;
+  preview.style.overflow = 'visible';
+
+  const originalHeight = preview.style.height;
+  preview.style.height = 'auto';
+
+  const rect = preview.getBoundingClientRect();
+  const fullWidth = preview.scrollWidth;
+  const fullHeight = preview.scrollHeight;
+
+  const canvas = await html2canvas(preview, {
+    scale: 2,
+    width: Math.max(rect.width, fullWidth),
+    height: Math.max(rect.height, fullHeight),
+    scrollX: 0,
+    scrollY: 0,
+    useCORS: true,
+    backgroundColor: null,
+    logging: false,
+    allowTaint: true,
+  });
+
+  preview.style.overflow = originalOverflow || '';
+  preview.style.height = originalHeight || '';
+
+  return canvas;
+}
+
+async function exportPNG() {
+  try {
+    const canvas = await renderToCanvas();
+    const link = document.createElement('a');
+    link.download = 'devsnap-code.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+    showToast('PNG 已导出!');
+  } catch (err) {
+    console.error('PNG export failed:', err);
+    showToast('导出失败: ' + err.message);
+  }
+}
+
+async function exportSVG() {
+  try {
+    const canvas = await renderToCanvas();
+    const pngDataUrl = canvas.toDataURL('image/png');
+    const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" width="${canvas.width}" height="${canvas.height}">\n  <image href="${pngDataUrl}" width="${canvas.width}" height="${canvas.height}"/>\n</svg>`;
+    const blob = new Blob([svgContent], { type: 'image/svg+xml' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = 'devsnap-code.svg';
+    link.href = url;
+    link.click();
+    URL.revokeObjectURL(url);
+    showToast('SVG 已导出!');
+  } catch (err) {
+    console.error('SVG export failed:', err);
+    showToast('SVG导出失败: ' + err.message);
+  }
+}
+
+async function copyToClipboard() {
+  try {
+    const canvas = await renderToCanvas();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    await navigator.clipboard.write([
+      new ClipboardItem({ 'image/png': blob })
+    ]);
+    showToast('已复制到剪贴板!');
+  } catch (err) {
+    console.error('Copy failed:', err);
+    showToast('复制失败: ' + err.message);
+  }
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = dom.toast;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+/* ============================================================
+   EVENT BINDING
+   ============================================================ */
+function bindEvents() {
+  // Code input
+  dom.codeInput.addEventListener('input', () => {
+    state.code = dom.codeInput.value;
+    const len = state.code.length;
+    dom.charCount.textContent = len + ' 字符' + (len > 1 ? '' : '');
+    updatePreview();
+  });
+
+  // Language select
+  dom.languageSelect.addEventListener('change', () => {
+    state.language = dom.languageSelect.value;
+    updatePreview();
+  });
+
+  // Theme buttons
+  dom.themeGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('.theme-btn');
+    if (!btn) return;
+    const theme = btn.dataset.theme;
+    state.theme = theme;
+    state.bgColor = dom.bgColor.value;
+    dom.themeBtns().forEach((b) => b.classList.toggle('active', b.dataset.theme === theme));
+    setTheme(theme);
+    updatePreview();
+    // Deselect preset
+    dom.presetBtns().forEach((b) => b.classList.remove('active'));
+    state.activePreset = null;
+  });
+
+  // Preset buttons
+  document.getElementById('presetGrid').addEventListener('click', (e) => {
+    const btn = e.target.closest('.preset-btn');
+    if (!btn) return;
+    applyPreset(btn.dataset.preset);
+  });
+
+  // Background color
+  dom.bgColor.addEventListener('input', () => {
+    state.bgColor = dom.bgColor.value;
+    state.useGradient = false;
+    dom.gradientCheck.checked = false;
+    dom.gradientControls.style.display = 'none';
+    updatePreview();
+  });
+
+  // Gradient toggle
+  dom.gradientCheck.addEventListener('change', () => {
+    state.useGradient = dom.gradientCheck.checked;
+    dom.gradientControls.style.display = state.useGradient ? 'flex' : 'none';
+    if (state.useGradient) {
+      state.gradientStart = dom.gradientStart.value;
+      state.gradientEnd = dom.gradientEnd.value;
+    }
+    updatePreview();
+  });
+
+  dom.gradientStart.addEventListener('input', () => {
+    state.gradientStart = dom.gradientStart.value;
+    if (state.useGradient) updatePreview();
+  });
+
+  dom.gradientEnd.addEventListener('input', () => {
+    state.gradientEnd = dom.gradientEnd.value;
+    if (state.useGradient) updatePreview();
+  });
+
+  // Shadow toggle
+  dom.shadowCheck.addEventListener('change', () => {
+    state.showShadow = dom.shadowCheck.checked;
+    updatePreview();
+  });
+
+  dom.shadowIntensity.addEventListener('input', () => {
+    state.shadowIntensity = parseInt(dom.shadowIntensity.value);
+    dom.shadowIntensityVal.textContent = state.shadowIntensity;
+    if (state.showShadow) updatePreview();
+  });
+
+  // Border radius
+  dom.borderRadius.addEventListener('input', () => {
+    state.borderRadius = parseInt(dom.borderRadius.value);
+    dom.borderRadiusVal.textContent = state.borderRadius + 'px';
+    updatePreview();
+  });
+
+  // Padding
+  dom.paddingSlider.addEventListener('input', () => {
+    state.padding = parseInt(dom.paddingSlider.value);
+    dom.paddingVal.textContent = state.padding + 'px';
+    updatePreview();
+  });
+
+  // Font size slider
+  dom.fontSize.addEventListener('input', () => {
+    state.fontSize = parseInt(dom.fontSize.value);
+    dom.fontSizeVal.textContent = state.fontSize + 'px';
+    // Update size preset active state
+    document.querySelectorAll('#sizePresetGroup .size-preset-btn').forEach((btn) => {
+      btn.classList.toggle('active', parseInt(btn.dataset.size) === state.fontSize);
+    });
+    updatePreview();
+  });
+
+  // Font size preset buttons
+  dom.sizePresetGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.size-preset-btn');
+    if (!btn) return;
+    const size = parseInt(btn.dataset.size);
+    state.fontSize = size;
+    dom.fontSize.value = size;
+    dom.fontSizeVal.textContent = size + 'px';
+    document.querySelectorAll('#sizePresetGroup .size-preset-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.size === btn.dataset.size);
+    });
+    updatePreview();
+  });
+
+  // Window style buttons
+  document.getElementById('windowStyleGroup').addEventListener('click', (e) => {
+    const btn = e.target.closest('.window-style-btn');
+    if (!btn) return;
+    state.windowStyle = btn.dataset.style;
+    dom.windowStyleBtns().forEach((b) => b.classList.toggle('active', b.dataset.style === state.windowStyle));
+    updatePreview();
+  });
+
+  // Line numbers toggle
+  dom.lineNumbersCheck.addEventListener('change', () => {
+    state.showLineNumbers = dom.lineNumbersCheck.checked;
+    dom.lineNumbers.classList.toggle('hidden', !state.showLineNumbers);
+  });
+
+  // Export buttons
+  dom.exportPngBtn.addEventListener('click', exportPNG);
+  dom.exportSvgBtn.addEventListener('click', exportSVG);
+  dom.copyBtn.addEventListener('click', copyToClipboard);
+
+  // Keyboard shortcut: Ctrl+Shift+E to export PNG
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.shiftKey && e.key === 'E') {
+      e.preventDefault();
+      exportPNG();
+    }
+  });
+
+  // Resize observer for preview
+  if (window.ResizeObserver) {
+    const ro = new ResizeObserver(() => {
+      // Preview is already responsive via CSS
+    });
+    ro.observe(dom.previewArea);
+  }
+}
+
+/* ============================================================
+   INITIALIZATION
+   ============================================================ */
+function init() {
+  // Set initial code
+  dom.codeInput.value = SAMPLE_CODE;
+  dom.charCount.textContent = SAMPLE_CODE.length + ' 字符';
+
+  // Load theme CSS
+  setTheme('dracula');
+
+  // Wait for hljs and then render
+  const waitForHljs = setInterval(() => {
+    if (typeof hljs !== 'undefined') {
+      clearInterval(waitForHljs);
+      // Apply default preset
+      applyPreset('dracula-pro');
+      bindEvents();
+      updatePreview();
+    }
+  }, 50);
+
+  // Safety timeout
+  setTimeout(() => {
+    if (typeof hljs === 'undefined') {
+      // hljs didn't load, show error
+      dom.codePreview.textContent = 'highlight.js 加载失败，请检查网络连接。';
+      dom.detectedLang.textContent = '加载错误';
+    }
+  }, 10000);
+}
+
+// Start when DOM is ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+</body>
+</html>

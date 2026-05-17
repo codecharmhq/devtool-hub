@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Color Contrast Checker — WCAG Accessibility Checker</title>
+<style>
+:root{--bg:#0a0e17;--surface:#111827;--card:#1a2236;--border:#1e3a5f;--text:#e2e8f0;--text2:#94a3b8;--accent:#06b6d4;--radius:12px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:'Cascadia Code','Fira Code',monospace}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:600px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,#06b6d4,#22c55e);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.color-inputs{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.color-field{flex:1;min-width:160px}
+.color-field label{display:block;font-size:12px;color:var(--text2);margin-bottom:6px}
+.color-field input[type="color"]{width:100%;height:48px;border-radius:8px;border:2px solid var(--border);cursor:pointer;background:transparent;padding:2px}
+.color-field input[type="text"]{width:100%;padding:10px 14px;background:var(--bg);border:2px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--mono);outline:none;margin-top:4px}
+.color-field input:focus{border-color:var(--accent)}
+.preview-area{border-radius:var(--radius);padding:32px 24px;text-align:center;margin:20px 0;transition:all .3s}
+.preview-area .large{font-size:24px;font-weight:700;margin-bottom:8px}
+.preview-area .small{font-size:14px}
+.results-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:500px){.results-grid{grid-template-columns:1fr}}
+.result-card{background:var(--bg);border-radius:8px;padding:14px;text-align:center}
+.result-card .label{font-size:11px;color:var(--text2);margin-bottom:2px}
+.result-card .ratio{font-family:var(--mono);font-size:28px;font-weight:700}
+.result-card.normal .ratio{color:var(--accent)}
+.result-card.large .ratio{color:#22c55e}
+.result-card .verdict{font-size:12px;margin-top:4px}
+.verdict.pass{color:#22c55e}.verdict.fail{color:#ef4444}
+.sliders{margin-top:16px;display:flex;gap:12px;flex-wrap:wrap}
+.slider-group{flex:1;min-width:100px}
+.slider-group label{display:flex;justify-content:space-between;font-size:12px;color:var(--text2)}
+.slider-group input[type="range"]{width:100%;accent-color:var(--accent)}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Color Contrast Checker</h1>
+  <p>Check text/background contrast ratios against WCAG 2.1 AA/AAA standards</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="color-inputs">
+      <div class="color-field">
+        <label>Text Color</label>
+        <input type="color" id="fgColor" value="#e2e8f0">
+        <input type="text" id="fgHex" value="#E2E8F0" placeholder="#000000">
+      </div>
+      <span style="font-size:20px;color:var(--text2);margin-top:20px">on</span>
+      <div class="color-field">
+        <label>Background Color</label>
+        <input type="color" id="bgColor" value="#1a2236">
+        <input type="text" id="bgHex" value="#1A2236" placeholder="#FFFFFF">
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="swapColors()" style="margin-top:20px">⇄</button>
+    </div>
+
+    <div class="preview-area" id="previewArea">
+      <div class="large">The quick brown fox jumps over the lazy dog.</div>
+      <div class="small">Small text sample (14px) — ABC abc 123 !@#</div>
+    </div>
+
+    <div class="results-grid">
+      <div class="result-card normal">
+        <div class="label">Normal Text (AA)</div>
+        <div class="ratio" id="ratioAA">—</div>
+        <div class="verdict" id="verdictAA">—</div>
+      </div>
+      <div class="result-card normal">
+        <div class="label">Normal Text (AAA)</div>
+        <div class="ratio" id="ratioAAA">—</div>
+        <div class="verdict" id="verdictAAA">—</div>
+      </div>
+      <div class="result-card large">
+        <div class="label">Large Text (AA)</div>
+        <div class="ratio" id="ratioLargeAA">—</div>
+        <div class="verdict" id="verdictLargeAA">—</div>
+      </div>
+      <div class="result-card large">
+        <div class="label">Large Text (AAA)</div>
+        <div class="ratio" id="ratioLargeAAA">—</div>
+        <div class="verdict" id="verdictLargeAAA">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2 style="font-size:16px;margin-bottom:12px">Color Adjuster</h2>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:12px">Tweak lightness to find compliant colors</p>
+    <div class="sliders">
+      <div class="slider-group">
+        <label><span>Text Lightness</span><span id="fgLightVal">90%</span></label>
+        <input type="range" id="fgLight" min="0" max="100" value="89">
+      </div>
+      <div class="slider-group">
+        <label><span>BG Lightness</span><span id="bgLightVal">13%</span></label>
+        <input type="range" id="bgLight" min="0" max="100" value="13">
+      </div>
+    </div>
+  </div>
+</div>
+<footer>Color Contrast Checker &copy; 2026 — $4 lifetime · No subscription</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+
+function hexToRgb(hex){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return{r,g,b};}
+
+function getLuminance(r,g,b){
+  const c=[r,g,b].map(v=>{v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)});
+  return 0.2126*c[0]+0.7152*c[1]+0.0722*c[2];
+}
+
+function contrastRatio(l1,l2){const lighter=Math.max(l1,l2),darker=Math.min(l1,l2);return(lighter+0.05)/(darker+0.05);}
+
+function hslFromHex(hex){
+  let{h,s,l}=(()=>{const r=parseInt(hex.slice(1,3),16)/255,g=parseInt(hex.slice(3,5),16)/255,b=parseInt(hex.slice(5,7),16)/255;
+  const max=Math.max(r,g,b),min=Math.min(r,g,b);const l=(max+min)/2;
+  if(max===min)return{h:0,s:0,l};
+  const d=max-min;const s=l>0.5?d/(2-max-min):d/(max+min);
+  let h;switch(max){case r:h=((g-b)/d+(g<b?6:0))/6;break;case g:h=((b-r)/d+2)/6;break;case b:h=((r-g)/d+4)/6;break;}
+  return{h,s,l};})();
+  return{h:Math.round(h*360),s:Math.round(s*100),l:Math.round(l*100)};
+}
+
+function hslToHex(h,s,l){
+  h/=360;s/=100;l/=100;
+  const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;};
+  const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;
+  const r=Math.round(hue2rgb(p,q,h+1/3)*255),g=Math.round(hue2rgb(p,q,h)*255),b=Math.round(hue2rgb(p,q,h-1/3)*255);
+  return'#'+[r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+
+function update(){
+  const fg=$('fgColor').value,bg=$('bgColor').value;
+  const fgRgb=hexToRgb(fg),bgRgb=hexToRgb(bg);
+  const fgL=getLuminance(fgRgb.r,fgRgb.g,fgRgb.b);
+  const bgL=getLuminance(bgRgb.r,bgRgb.g,bgRgb.b);
+  const ratio=contrastRatio(fgL,bgL);
+
+  $('fgHex').value=fg.toUpperCase();$('bgHex').value=bg.toUpperCase();
+  const preview=$('previewArea');preview.style.background=bg;preview.style.color=fg;
+
+  const check=(r,aa,aaa)=>r>=aa?'PASS ✓':r>=aaa?'AAA only':'FAIL ✗';
+  const passes=r=>r>=4.5?'pass':'fail';
+  $('ratioAA').textContent=ratio.toFixed(2);$('verdictAA').textContent=ratio>=4.5?'PASS ✓ AA':'FAIL ✗';$('verdictAA').className='verdict '+(ratio>=4.5?'pass':'fail');
+  $('ratioAAA').textContent=ratio.toFixed(2);$('verdictAAA').textContent=ratio>=7?'PASS ✓ AAA':'FAIL ✗';$('verdictAAA').className='verdict '+(ratio>=7?'pass':'fail');
+  $('ratioLargeAA').textContent=ratio.toFixed(2);$('verdictLargeAA').textContent=ratio>=3?'PASS ✓ AA':'FAIL ✗';$('verdictLargeAA').className='verdict '+(ratio>=3?'pass':'fail');
+  $('ratioLargeAAA').textContent=ratio.toFixed(2);$('verdictLargeAAA').textContent=ratio>=4.5?'PASS ✓ AAA':'FAIL ✗';$('verdictLargeAAA').className='verdict '+(ratio>=4.5?'pass':'fail');
+
+  const fgHsl=hslFromHex(fg),bgHsl=hslFromHex(bg);
+  $('fgLight').value=fgHsl.l;$('fgLightVal').textContent=fgHsl.l+'%';
+  $('bgLight').value=bgHsl.l;$('bgLightVal').textContent=bgHsl.l+'%';
+}
+
+function swapColors(){
+  const tmp=$('fgColor').value;$('fgColor').value=$('bgColor').value;$('bgColor').value=tmp;update();
+}
+
+$('fgColor').addEventListener('input',update);$('bgColor').addEventListener('input',update);
+$('fgHex').addEventListener('change',function(){const v=this.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(v)){$('fgColor').value=v;update()}});
+$('bgHex').addEventListener('change',function(){const v=this.value.trim();if(/^#[0-9a-fA-F]{6}$/.test(v)){$('bgColor').value=v;update()}});
+$('fgLight').addEventListener('input',function(){
+  const l=parseInt(this.value),fg=$('fgColor').value,hsl=hslFromHex(fg);
+  $('fgColor').value=hslToHex(hsl.h,hsl.s,l);$('fgLightVal').textContent=l+'%';update();
+});
+$('bgLight').addEventListener('input',function(){
+  const l=parseInt(this.value),bg=$('bgColor').value,hsl=hslFromHex(bg);
+  $('bgColor').value=hslToHex(hsl.h,hsl.s,l);$('bgLightVal').textContent=l+'%';update();
+});
+update();
+</script>
+</body>
+</html>

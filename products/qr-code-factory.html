@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QR Code Factory — Advanced QR Generator with Logo & Colors</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236;
+  --border: #1e3a5f; --text: #e2e8f0; --text2: #94a3b8;
+  --accent: #3b82f6; --accent-hover: #2563eb;
+  --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:800px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+input[type="text"],input[type="url"],input[type="number"],input[type="color"],textarea,select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);resize:vertical;outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+input[type="color"]{width:48px;height:40px;padding:4px;cursor:pointer}
+textarea{min-height:80px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.form-group{margin-bottom:12px}
+.form-group label{display:block;font-size:13px;color:var(--text2);margin-bottom:4px}
+.qr-preview{text-align:center;padding:20px}
+.qr-preview canvas,#qrCanvas{display:inline-block;border-radius:8px;background:#fff;padding:12px}
+.color-row{display:flex;gap:12px;align-items:center}
+.color-row label{font-size:13px;color:var(--text2)}
+.logo-preview{width:60px;height:60px;border-radius:8px;border:1px solid var(--border);object-fit:contain;background:var(--bg);display:none}
+.batch-list{max-height:200px;overflow-y:auto;margin-top:8px}
+.batch-item{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg);border-radius:6px;margin-bottom:4px;font-size:13px}
+.tabs{display:flex;gap:2px;margin-bottom:16px;background:var(--bg);border-radius:8px;padding:4px}
+.tab{padding:8px 16px;border-radius:6px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:13px;font-family:var(--font);transition:all .15s;flex:1;text-align:center}
+.tab.active{background:var(--accent);color:#fff}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+.download-btn{background:var(--green);color:#fff}.download-btn:hover{background:#16a34a}
+</style>
+</head>
+<body>
+<header>
+  <h1>QR Code Factory</h1>
+  <p>Generate QR codes with custom colors, logos, shapes & batch export</p>
+</header>
+<div class="container">
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="single">🎯 Single QR</button>
+    <button class="tab" data-tab="batch">📦 Batch Generate</button>
+  </div>
+
+  <div id="singleTab">
+    <div class="card">
+      <h2>📝 Content</h2>
+      <div class="form-group">
+        <label>URL or Text</label>
+        <input type="text" id="qrContent" placeholder="https://example.com or any text..." value="https://">
+      </div>
+      <div class="row">
+        <div class="form-group">
+          <label>Size (px)</label>
+          <select id="qrSize">
+            <option value="200">200px</option>
+            <option value="256" selected>256px</option>
+            <option value="300">300px</option>
+            <option value="400">400px</option>
+            <option value="512">512px</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Error Correction</label>
+          <select id="qrError">
+            <option value="L">Low (7%)</option>
+            <option value="M" selected>Medium (15%)</option>
+            <option value="Q">Quartile (25%)</option>
+            <option value="H">High (30%) - best for logos</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🎨 Custom Colors</h2>
+      <div class="color-row">
+        <div><label>Foreground</label><input type="color" id="fgColor" value="#000000"></div>
+        <div><label>Background</label><input type="color" id="bgColor" value="#ffffff"></div>
+        <button class="btn btn-outline btn-sm" onclick="resetColors()">Reset</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>🖼️ Logo Overlay</h2>
+      <div class="row">
+        <input type="file" id="logoFile" accept="image/*" style="display:none" onchange="handleLogo(event)">
+        <button class="btn btn-outline" onclick="document.getElementById('logoFile').click()">📁 Upload Logo</button>
+        <button class="btn btn-outline btn-sm" onclick="removeLogo()" id="removeLogoBtn" style="display:none">Remove</button>
+      </div>
+      <img id="logoPreview" class="logo-preview" style="margin-top:8px">
+    </div>
+
+    <div class="card" style="text-align:center">
+      <div class="qr-preview"><canvas id="qrCanvas"></canvas></div>
+      <div class="row" style="justify-content:center;margin-top:12px">
+        <button class="btn btn-primary" onclick="generateQR()">🔄 Generate</button>
+        <button class="btn download-btn" onclick="downloadQR('png')">💾 PNG</button>
+        <button class="btn download-btn" onclick="downloadQR('svg')">💾 SVG</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="batchTab" style="display:none">
+    <div class="card">
+      <h2>📋 Batch Input</h2>
+      <div class="form-group">
+        <label>Paste URLs/text — one per line</label>
+        <textarea id="batchInput" rows="6" placeholder="https://example.com&#10;https://another.com&#10;Some text here"></textarea>
+      </div>
+      <div class="row">
+        <div class="form-group">
+          <label>Prefix for filenames</label>
+          <input type="text" id="batchPrefix" value="qr-" placeholder="qr-">
+        </div>
+        <div class="form-group">
+          <label>Size</label>
+          <select id="batchSize">
+            <option value="256">256px</option>
+            <option value="300">300px</option>
+            <option value="400">400px</option>
+            <option value="512" selected>512px</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary" onclick="generateBatch()">🚀 Generate All & Download ZIP</button>
+      <div class="batch-list" id="batchList"></div>
+    </div>
+  </div>
+</div>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="barcode-generator.html" class="related-card">
+      <span class="related-icon">📊</span>
+      <span class="related-name">Barcode Generator</span>
+      <span class="related-desc">Create custom barcodes</span>
+    </a>
+    <a href="image-watermark.html" class="related-card">
+      <span class="related-icon">🖼️</span>
+      <span class="related-name">Image Watermark</span>
+      <span class="related-desc">Add watermarks to images</span>
+    </a>
+    <a href="qr-scanner.html" class="related-card">
+      <span class="related-icon">📷</span>
+      <span class="related-name">QR Scanner</span>
+      <span class="related-desc">Scan and decode QR codes</span>
+    </a>
+    <a href="meme-generator.html" class="related-card">
+      <span class="related-icon">😂</span>
+      <span class="related-name">Meme Generator</span>
+      <span class="related-desc">Create custom memes</span>
+    </a>
+  </div>
+</section>
+
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card, #1a2236); border: 1px solid var(--border, #1e3a5f); border-radius: 12px; padding: 16px; text-decoration: none; color: var(--text, #e2e8f0); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent, #8b5cf6); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2, #94a3b8); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+
+<footer>QR Code Factory &copy; 2026 — $4 lifetime · No subscription</footer>
+
+<script>
+let logoImg = null;
+const $=id=>document.getElementById(id);
+
+function toast(msg,type='success'){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}
+
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',function(){
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+  this.classList.add('active');
+  const tab=this.dataset.tab;
+  $('singleTab').style.display=tab==='single'?'block':'none';
+  $('batchTab').style.display=tab==='batch'?'block':'none';
+}));
+
+async function generateQR(){
+  const text=$('qrContent').value.trim();
+  if(!text)return toast('Please enter text or URL','error');
+  const size=parseInt($('qrSize').value);
+  const errorLevel=$('qrError').value;
+  const fg=$('fgColor').value;
+  const bg=$('bgColor').value;
+
+  const canvas=$('qrCanvas');
+  canvas.width=size;canvas.height=size;
+
+  const opts={errorCorrectionLevel:errorLevel,width:size,margin:2,color:{dark:fg,light:bg}};
+
+  try{
+    await QRCode.toCanvas(canvas,text,opts);
+    if(logoImg){
+      const ctx=canvas.getContext('2d');
+      const logoSize=size*0.22;
+      const x=(size-logoSize)/2,y=(size-logoSize)/2;
+      ctx.fillStyle='#fff';ctx.fillRect(x-4,y-4,logoSize+8,logoSize+8);
+      ctx.drawImage(logoImg,x,y,logoSize,logoSize);
+    }
+    toast('QR code generated!');
+  }catch(e){toast('Error: '+e.message,'error')}
+}
+
+function downloadQR(format){
+  const canvas=$('qrCanvas');
+  if(!canvas.width)return toast('Generate a QR code first','error');
+  const text=$('qrContent').value.trim().slice(0,30).replace(/[^a-zA-Z0-9]/g,'_')||'qrcode';
+
+  if(format==='png'){
+    const a=document.createElement('a');a.download=text+'.png';a.href=canvas.toDataURL('image/png');a.click();
+  }else{
+    const size=parseInt($('qrSize').value);
+    const fg=$('fgColor').value;
+    const bg=$('bgColor').value;
+    QRCode.toString($('qrContent').value.trim(),{type:'svg',errorCorrectionLevel:$('qrError').value,width:size,margin:2,color:{dark:fg,light:bg}}).then(svg=>{
+      const blob=new Blob([svg],{type:'image/svg+xml'});
+      const a=document.createElement('a');a.download=text+'.svg';a.href=URL.createObjectURL(blob);a.click();
+    });
+  }
+}
+
+function handleLogo(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    logoImg=new Image();
+    logoImg.onload=function(){
+      $('logoPreview').src=ev.target.result;$('logoPreview').style.display='inline';
+      $('removeLogoBtn').style.display='inline';generateQR();
+    };
+    logoImg.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeLogo(){logoImg=null;$('logoPreview').style.display='none';$('removeLogoBtn').style.display='none';$('logoFile').value='';generateQR()}
+function resetColors(){$('fgColor').value='#000000';$('bgColor').value='#ffffff';generateQR()}
+
+async function generateBatch(){
+  const lines=$('batchInput').value.trim().split('\n').filter(l=>l.trim());
+  if(!lines.length)return toast('Enter at least one line','error');
+  const prefix=$('batchPrefix').value||'qr-';
+  const size=parseInt($('batchSize').value);
+
+  $('batchList').innerHTML='';
+  const zip=new JSZip();
+
+  for(let i=0;i<lines.length;i++){
+    const text=lines[i].trim();
+    const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+    try{
+      await QRCode.toCanvas(canvas,text,{errorCorrectionLevel:'M',width:size,margin:2,color:{dark:'#000000',light:'#ffffff'}});
+      const blob=await new Promise(r=>canvas.toBlob(r,'image/png'));
+      zip.file(`${prefix}${i+1}.png`,blob);
+      const div=document.createElement('div');div.className='batch-item';
+      div.innerHTML=`<span>✅ ${text.slice(0,40)}</span><span>${size}×${size}</span>`;
+      $('batchList').appendChild(div);
+    }catch(e){
+      const div=document.createElement('div');div.className='batch-item';
+      div.innerHTML=`<span>❌ ${text.slice(0,40)}</span><span>${e.message}</span>`;
+      $('batchList').appendChild(div);
+    }
+  }
+
+  const zipBlob=await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');a.download=prefix+'batch.zip';a.href=URL.createObjectURL(zipBlob);a.click();
+  toast(`Generated ${lines.length} QR codes!`);
+}
+
+// Init
+window.addEventListener('load',()=>generateQR());
+$('qrContent').addEventListener('input',function(){clearTimeout(this._t);this._t=setTimeout(generateQR,500)});
+$('qrSize').addEventListener('change',generateQR);
+$('qrError').addEventListener('change',generateQR);
+$('fgColor').addEventListener('input',generateQR);
+$('bgColor').addEventListener('input',generateQR);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+</body>
+</html>

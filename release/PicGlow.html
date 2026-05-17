@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PicGlow — 截图美化工具</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+:root {
+  --bg: #0d0d0d;
+  --panel: #151515;
+  --surface: #1c1c1e;
+  --surface-hover: #252528;
+  --border: #2c2c2e;
+  --text: #e8e8ed;
+  --text-secondary: #8e8e93;
+  --accent: #7c3aed;
+  --accent-hover: #8b5cf6;
+  --accent-bg: rgba(124, 58, 237, 0.12);
+  --radius: 10px;
+  --shadow: 0 0 0 1px rgba(255,255,255,0.04);
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html, body { height: 100%; overflow: hidden; }
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #3a3a3c; border-radius: 2px; }
+
+/* ─── Top Toolbar ─── */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  min-height: 60px;
+}
+.toolbar .logo {
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.3px;
+  background: linear-gradient(135deg, #7c3aed, #a78bfa);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-right: 16px;
+  white-space: nowrap;
+}
+.toolbar .logo span { font-weight: 500; }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .15s;
+  white-space: nowrap;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--surface-hover); }
+.btn-secondary:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.btn-icon {
+  width: 34px; height: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all .15s;
+  font-size: 16px;
+}
+.btn-icon:hover { background: var(--surface-hover); color: var(--text); }
+
+.toolbar-spacer { flex: 1; }
+
+/* ─── Presets (shared style for preset groups) ─── */
+.preset-selector {
+  display: flex;
+  gap: 4px;
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 3px;
+  border: 1px solid var(--border);
+}
+.preset-btn {
+  padding: 5px 12px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .12s;
+  white-space: nowrap;
+}
+.preset-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.preset-btn:not(.active):hover { color: var(--text); }
+
+/* ─── Zoom ─── */
+.zoom-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.zoom-control input[type="range"] {
+  width: 80px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+.zoom-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid var(--bg);
+}
+
+/* ─── Main Layout ─── */
+.main { display: flex; flex: 1; overflow: hidden; }
+
+/* ─── Preview Area ─── */
+.preview {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  position: relative;
+  overflow: auto;
+  padding: 20px;
+}
+
+.preview.drag-over::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: rgba(124, 58, 237, 0.06);
+  border: 2px dashed var(--accent);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 40px;
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  transition: border-color .2s;
+  max-width: 400px;
+}
+.drop-zone.dragging { border-color: var(--accent); }
+.drop-zone .icon { font-size: 48px; opacity: 0.6; }
+.drop-zone h3 { font-size: 18px; font-weight: 600; color: var(--text); }
+.drop-zone p { font-size: 13px; line-height: 1.5; }
+.drop-zone .hint {
+  font-size: 11px;
+  background: var(--surface);
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+
+#canvas-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+#canvas-wrap canvas {
+  max-width: 100%;
+  max-height: calc(100vh - 100px);
+  border-radius: 4px;
+  box-shadow: 0 2px 20px rgba(0,0,0,0.3);
+  display: block;
+}
+
+/* ─── Right Panel ─── */
+.panel {
+  width: 300px;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+  overflow-y: auto;
+  flex-shrink: 0;
+  padding: 12px 14px 80px;
+}
+
+.panel-group {
+  margin-bottom: 6px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  overflow: hidden;
+}
+.panel-group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  transition: background .12s;
+}
+.panel-group-header:hover { background: var(--surface-hover); }
+.panel-group-header .arrow {
+  font-size: 10px;
+  transition: transform .2s;
+  color: var(--text-secondary);
+}
+.panel-group-header.collapsed .arrow { transform: rotate(-90deg); }
+.panel-group-body { padding: 10px 14px 14px; }
+.panel-group-header.collapsed + .panel-group-body { display: none; }
+
+.control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.control-row label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+.control-row .value {
+  font-size: 11px;
+  color: var(--text-secondary);
+  min-width: 28px;
+  text-align: right;
+}
+
+/* ─── Toggle Switch ─── */
+.toggle {
+  position: relative;
+  width: 38px; height: 22px;
+  flex-shrink: 0;
+}
+.toggle input {
+  opacity: 0; width: 0; height: 0;
+}
+.toggle .slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background: #3a3a3c;
+  border-radius: 11px;
+  transition: .2s;
+}
+.toggle .slider::before {
+  content: '';
+  position: absolute;
+  height: 16px; width: 16px;
+  left: 3px; bottom: 3px;
+  background: #fff;
+  border-radius: 50%;
+  transition: .2s;
+}
+.toggle input:checked + .slider {
+  background: var(--accent);
+}
+.toggle input:checked + .slider::before {
+  transform: translateX(16px);
+}
+
+/* ─── Range Slider ─── */
+input[type="range"].ctrl-range {
+  width: 120px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 3px;
+  background: var(--border);
+  border-radius: 2px;
+  outline: none;
+}
+input[type="range"].ctrl-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  border: 2px solid var(--surface);
+}
+
+/* ─── Color Picker ─── */
+.color-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.color-input-wrap input[type="color"] {
+  width: 30px; height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px;
+  background: var(--surface);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.color-input-wrap input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+.color-input-wrap input[type="color"]::-webkit-color-swatch {
+  border: none;
+  border-radius: 4px;
+}
+.color-input-wrap .hex-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-family: monospace;
+}
+
+/* ─── Background Swatches ─── */
+.swatch-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.swatch {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all .12s;
+}
+.swatch.active { border-color: var(--accent); }
+.swatch:hover { transform: scale(1.1); }
+
+/* ─── Gradient Preset ─── */
+.gradient-swatch {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  transition: all .12s;
+}
+.gradient-swatch.active { border-color: var(--accent); }
+.gradient-swatch:hover { transform: scale(1.1); }
+
+/* ─── BG Type Toggle ─── */
+.bg-type-toggle {
+  display: flex;
+  gap: 2px;
+  background: var(--border);
+  border-radius: 6px;
+  padding: 2px;
+}
+.bg-type-btn {
+  padding: 4px 12px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .12s;
+}
+.bg-type-btn.active {
+  background: var(--accent);
+  color: #fff;
+}
+.bg-type-btn:not(.active):hover { color: var(--text); }
+
+/* ─── Device Frame Select ─── */
+.frame-select {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.frame-option {
+  padding: 10px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: center;
+  transition: all .12s;
+}
+.frame-option .emoji { display: block; font-size: 22px; margin-bottom: 4px; }
+.frame-option.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--text);
+}
+.frame-option:not(.active):hover {
+  background: var(--surface-hover);
+  border-color: #444;
+}
+
+/* ─── Opacity/Text Input ─── */
+.text-input-inline {
+  width: 56px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 11px;
+  text-align: center;
+  outline: none;
+  transition: border-color .12s;
+}
+.text-input-inline:focus { border-color: var(--accent); }
+
+/* ─── Shadow Preset Buttons ─── */
+.shadow-preset-group {
+  display: flex;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.shadow-preset-group-label {
+  font-size: 11px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  display: block;
+}
+.shadow-preset-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all .12s;
+  text-align: center;
+}
+.shadow-preset-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.shadow-preset-btn:not(.active):hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.shadow-preset-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* ─── Background Template Selector ─── */
+.template-section {
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.template-section-label {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-weight: 500;
+  display: block;
+  margin-bottom: 8px;
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 5px;
+}
+.template-btn {
+  padding: 18px 4px 5px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  text-align: center;
+  font-size: 10px;
+  color: var(--text-secondary);
+  font-family: var(--font);
+  font-weight: 500;
+  transition: all .12s;
+  line-height: 1.3;
+}
+.template-btn.active {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.template-btn:hover {
+  transform: scale(1.04);
+}
+
+/* ─── Text Overlay ─── */
+.text-input-full {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12px;
+  outline: none;
+  transition: border-color .12s;
+  text-align: left;
+  user-select: text;
+}
+.text-input-full:focus { border-color: var(--accent); }
+
+.font-select {
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color .12s;
+  max-width: 130px;
+}
+.font-select:focus { border-color: var(--accent); }
+.font-select option {
+  background: var(--panel);
+  color: var(--text);
+}
+
+/* ─── Responsive ─── */
+@media (max-width: 860px) {
+  .panel { width: 260px; }
+  .toolbar { padding: 10px 12px; flex-wrap: wrap; }
+  .toolbar .logo { font-size: 17px; margin-right: 10px; }
+  .preset-btn { font-size: 11px; padding: 4px 8px; }
+  .zoom-control input[type="range"] { width: 60px; }
+}
+@media (max-width: 640px) {
+  .main { flex-direction: column; }
+  .panel {
+    width: 100%;
+    max-height: 45vh;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  .toolbar { gap: 6px; }
+  .toolbar .logo { font-size: 15px; margin-right: 6px; }
+  .btn { font-size: 12px; padding: 6px 10px; }
+  .preset-selector { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<!-- ─── Toolbar ─── -->
+<header class="toolbar">
+  <div class="logo">Pic<span>Glow</span></div>
+
+  <button class="btn btn-primary" id="uploadBtn">&#43; 上传图片</button>
+  <input type="file" id="fileInput" accept="image/png,image/jpeg,image/webp" style="display:none">
+
+  <div class="preset-selector" id="presets">
+    <button class="preset-btn active" data-preset="clean">Clean</button>
+    <button class="preset-btn" data-preset="shadow">Shadow</button>
+    <button class="preset-btn" data-preset="colorful">Colorful</button>
+    <button class="preset-btn" data-preset="dark">Dark</button>
+    <button class="preset-btn" data-preset="modern">Modern</button>
+  </div>
+
+  <div class="preset-selector" id="aspectRatioSelector">
+    <button class="preset-btn active" data-ratio="original">原始</button>
+    <button class="preset-btn" data-ratio="1:1">1:1</button>
+    <button class="preset-btn" data-ratio="16:9">16:9</button>
+    <button class="preset-btn" data-ratio="4:3">4:3</button>
+    <button class="preset-btn" data-ratio="9:16">9:16</button>
+  </div>
+
+  <div class="toolbar-spacer"></div>
+
+  <div class="zoom-control">
+    <span>缩放</span>
+    <input type="range" id="zoomRange" min="0.1" max="2" step="0.05" value="1">
+    <span id="zoomLabel">100%</span>
+  </div>
+
+  <button class="btn btn-primary" id="exportBtn" disabled>导出 PNG</button>
+</header>
+
+<!-- ─── Main ─── -->
+<div class="main">
+  <!-- Preview -->
+  <section class="preview" id="previewArea">
+    <div class="drop-zone" id="dropZone">
+      <div class="icon">&#128247;</div>
+      <h3>拖拽截图到这里</h3>
+      <p>支持 PNG、JPEG、WebP 格式<br>或使用 Ctrl+V 粘贴剪贴板图片</p>
+      <div class="hint">&#8997; Ctrl+V 粘贴 &middot; 拖拽上传</div>
+    </div>
+    <div id="canvas-wrap" style="display:none">
+      <canvas id="previewCanvas"></canvas>
+    </div>
+  </section>
+
+  <!-- Right Panel -->
+  <aside class="panel" id="controlPanel">
+    <!-- ＝＝＝ Shadow ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="shadowBody">
+        <span>阴影</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="shadowBody">
+        <div class="control-row">
+          <label>启用阴影</label>
+          <label class="toggle">
+            <input type="checkbox" id="shadowEnabled" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="control-row">
+          <label>模糊</label>
+          <input type="range" class="ctrl-range" id="shadowBlur" min="0" max="100" value="30">
+          <span class="value" id="shadowBlurVal">30</span>
+        </div>
+        <div class="control-row">
+          <label>偏移 X</label>
+          <input type="range" class="ctrl-range" id="shadowOffsetX" min="-50" max="50" value="0">
+          <span class="value" id="shadowOffsetXVal">0</span>
+        </div>
+        <div class="control-row">
+          <label>偏移 Y</label>
+          <input type="range" class="ctrl-range" id="shadowOffsetY" min="-50" max="50" value="8">
+          <span class="value" id="shadowOffsetYVal">8</span>
+        </div>
+        <div class="control-row">
+          <label>颜色</label>
+          <div class="color-input-wrap">
+            <input type="color" id="shadowColor" value="#000000">
+            <span class="hex-label" id="shadowColorHex">#000000</span>
+          </div>
+        </div>
+        <div class="control-row">
+          <label>不透明度</label>
+          <input type="range" class="ctrl-range" id="shadowOpacity" min="0" max="100" value="25">
+          <span class="value" id="shadowOpacityVal">25%</span>
+        </div>
+        <div class="shadow-preset-group" style="flex-direction:column;">
+          <span class="shadow-preset-group-label">快捷预设</span>
+          <div style="display:flex;gap:4px;">
+            <button class="shadow-preset-btn" data-shadow="small">小</button>
+            <button class="shadow-preset-btn active" data-shadow="medium">中</button>
+            <button class="shadow-preset-btn" data-shadow="large">大</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ＝＝＝ 圆角 ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="cornersBody">
+        <span>圆角</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="cornersBody">
+        <div class="control-row">
+          <label>圆角半径</label>
+          <input type="range" class="ctrl-range" id="cornerRadius" min="0" max="60" value="12">
+          <span class="value" id="cornerRadiusVal">12</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ＝＝＝ 内边距 ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="paddingBody">
+        <span>内边距</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="paddingBody">
+        <div class="control-row">
+          <label>边距大小</label>
+          <input type="range" class="ctrl-range" id="paddingSize" min="0" max="120" value="48">
+          <span class="value" id="paddingSizeVal">48</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ＝＝＝ 背景 ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="bgBody">
+        <span>背景</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="bgBody">
+        <div class="control-row">
+          <label>类型</label>
+          <div class="bg-type-toggle">
+            <button class="bg-type-btn active" data-bgtype="solid">纯色</button>
+            <button class="bg-type-btn" data-bgtype="gradient">渐变</button>
+          </div>
+        </div>
+        <div id="bgSolidCtrl">
+          <div class="control-row" style="margin-top:8px">
+            <label>颜色</label>
+            <div class="color-input-wrap">
+              <input type="color" id="bgColor" value="#ffffff">
+              <span class="hex-label" id="bgColorHex">#ffffff</span>
+            </div>
+          </div>
+          <div class="swatch-group" id="bgSwatches">
+            <div class="swatch active" style="background:#ffffff" data-color="#ffffff"></div>
+            <div class="swatch" style="background:#f5f5f5" data-color="#f5f5f5"></div>
+            <div class="swatch" style="background:#1a1a2e" data-color="#1a1a2e"></div>
+            <div class="swatch" style="background:#0d1117" data-color="#0d1117"></div>
+            <div class="swatch" style="background:#2d3436" data-color="#2d3436"></div>
+            <div class="swatch" style="background:#ffecd2" data-color="#ffecd2"></div>
+            <div class="swatch" style="background:#e0f7fa" data-color="#e0f7fa"></div>
+            <div class="swatch" style="background:#fce4ec" data-color="#fce4ec"></div>
+            <div class="swatch" style="background:#e8f5e9" data-color="#e8f5e9"></div>
+          </div>
+        </div>
+        <div id="bgGradientCtrl" style="display:none">
+          <div class="control-row" style="margin-top:8px">
+            <label>颜色 1</label>
+            <div class="color-input-wrap">
+              <input type="color" id="bgGrad1" value="#667eea">
+              <span class="hex-label" id="bgGrad1Hex">#667eea</span>
+            </div>
+          </div>
+          <div class="control-row">
+            <label>颜色 2</label>
+            <div class="color-input-wrap">
+              <input type="color" id="bgGrad2" value="#764ba2">
+              <span class="hex-label" id="bgGrad2Hex">#764ba2</span>
+            </div>
+          </div>
+          <div class="control-row">
+            <label>角度</label>
+            <input type="range" class="ctrl-range" id="bgGradAngle" min="0" max="360" value="135">
+            <span class="value" id="bgGradAngleVal">135&deg;</span>
+          </div>
+          <div class="swatch-group" id="gradSwatches">
+            <div class="gradient-swatch active" style="background:linear-gradient(135deg,#667eea,#764ba2)" data-g1="#667eea" data-g2="#764ba2" data-angle="135"></div>
+            <div class="gradient-swatch" style="background:linear-gradient(135deg,#f093fb,#f5576c)" data-g1="#f093fb" data-g2="#f5576c" data-angle="135"></div>
+            <div class="gradient-swatch" style="background:linear-gradient(135deg,#4facfe,#00f2fe)" data-g1="#4facfe" data-g2="#00f2fe" data-angle="135"></div>
+            <div class="gradient-swatch" style="background:linear-gradient(135deg,#fa709a,#fee140)" data-g1="#fa709a" data-g2="#fee140" data-angle="135"></div>
+            <div class="gradient-swatch" style="background:linear-gradient(135deg,#0f0c29,#302b63)" data-g1="#0f0c29" data-g2="#302b63" data-angle="135"></div>
+            <div class="gradient-swatch" style="background:linear-gradient(135deg,#a8edea,#fed6e3)" data-g1="#a8edea" data-g2="#fed6e3" data-angle="135"></div>
+            <div class="gradient-swatch" style="background:linear-gradient(135deg,#d4fc79,#96e6a1)" data-g1="#d4fc79" data-g2="#96e6a1" data-angle="135"></div>
+          </div>
+
+          <!-- Background Templates -->
+          <div class="template-section" id="bgTemplateSection">
+            <span class="template-section-label">渐变模板</span>
+            <div class="template-grid" id="templateGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ＝＝＝ 文字叠加 ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="textBody">
+        <span>文字叠加</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="textBody">
+        <div class="control-row">
+          <label>启用文字</label>
+          <label class="toggle">
+            <input type="checkbox" id="textEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="control-row" style="flex-direction:column;align-items:stretch;gap:6px;margin-bottom:10px;">
+          <label>文字内容</label>
+          <input type="text" id="textContent" class="text-input-full" placeholder="输入要叠加的文字…" maxlength="120">
+        </div>
+        <div class="control-row">
+          <label>字号</label>
+          <input type="range" class="ctrl-range" id="textFontSize" min="12" max="120" value="36">
+          <span class="value" id="textFontSizeVal">36</span>
+        </div>
+        <div class="control-row">
+          <label>颜色</label>
+          <div class="color-input-wrap">
+            <input type="color" id="textColor" value="#ffffff">
+            <span class="hex-label" id="textColorHex">#ffffff</span>
+          </div>
+        </div>
+        <div class="control-row">
+          <label>字体</label>
+          <select class="font-select" id="textFont">
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="'Courier New'">Courier New</option>
+            <option value="Impact">Impact</option>
+            <option value="'Trebuchet MS'">Trebuchet MS</option>
+            <option value="Verdana">Verdana</option>
+          </select>
+        </div>
+        <div class="control-row">
+          <label>水平位置</label>
+          <div class="bg-type-toggle">
+            <button class="bg-type-btn" data-textalign="left">左</button>
+            <button class="bg-type-btn active" data-textalign="center">中</button>
+            <button class="bg-type-btn" data-textalign="right">右</button>
+          </div>
+        </div>
+        <div class="control-row" style="margin-bottom:0">
+          <label>垂直位置</label>
+          <div class="bg-type-toggle">
+            <button class="bg-type-btn" data-textvalign="top">上</button>
+            <button class="bg-type-btn active" data-textvalign="center">中</button>
+            <button class="bg-type-btn" data-textvalign="bottom">下</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ＝＝＝ 边框 ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="borderBody">
+        <span>边框</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="borderBody">
+        <div class="control-row">
+          <label>启用边框</label>
+          <label class="toggle">
+            <input type="checkbox" id="borderEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="control-row">
+          <label>粗细</label>
+          <input type="range" class="ctrl-range" id="borderWidth" min="1" max="10" value="2">
+          <span class="value" id="borderWidthVal">2</span>
+        </div>
+        <div class="control-row">
+          <label>颜色</label>
+          <div class="color-input-wrap">
+            <input type="color" id="borderColor" value="#e0e0e0">
+            <span class="hex-label" id="borderColorHex">#e0e0e0</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ＝＝＝ 设备外壳 ＝＝＝ -->
+    <div class="panel-group">
+      <div class="panel-group-header" data-target="deviceBody">
+        <span>设备外壳</span>
+        <span class="arrow">&#9660;</span>
+      </div>
+      <div class="panel-group-body" id="deviceBody">
+        <div class="control-row">
+          <label>启用外壳</label>
+          <label class="toggle">
+            <input type="checkbox" id="deviceEnabled">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="frame-select" id="frameSelect">
+          <button class="frame-option active" data-frame="browser">
+            <span class="emoji">&#127760;</span> 浏览器
+          </button>
+          <button class="frame-option" data-frame="phone">
+            <span class="emoji">&#128241;</span> 手机
+          </button>
+        </div>
+        <div class="control-row" style="margin-top:6px">
+          <label>外框圆角</label>
+          <input type="range" class="ctrl-range" id="frameRadius" min="0" max="30" value="12">
+          <span class="value" id="frameRadiusVal">12</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+//  PicGlow — Core Application
+// ═══════════════════════════════════════════════
+
+const $ = id => document.getElementById(id);
+const $$ = (sel, ctx) => (ctx||document).querySelectorAll(sel);
+
+// ─── State ───
+const state = {
+  img: null,
+  origW: 0,
+  origH: 0,
+  zoom: 1,
+  shadow: {
+    enabled: true,
+    blur: 30,
+    offsetX: 0,
+    offsetY: 8,
+    color: '#000000',
+    opacity: 25,
+    preset: 'medium',
+  },
+  corner: { radius: 12 },
+  padding: { size: 48 },
+  bg: {
+    type: 'solid',
+    color: '#ffffff',
+    grad1: '#667eea',
+    grad2: '#764ba2',
+    angle: 135,
+    templateName: null,
+  },
+  border: {
+    enabled: false,
+    width: 2,
+    color: '#e0e0e0',
+  },
+  device: {
+    enabled: false,
+    frame: 'browser',
+    radius: 12,
+  },
+  text: {
+    enabled: false,
+    content: '',
+    fontSize: 36,
+    color: '#ffffff',
+    font: 'Arial',
+    alignH: 'center',
+    alignV: 'center',
+  },
+  aspectRatio: {
+    mode: 'original',
+  },
+};
+
+// ─── Background Templates (12 named gradients) ───
+const BG_TEMPLATES = [
+  { name: 'Sunset',  g1: '#ff7e5f',  g2: '#feb47b',  angle: 135 },
+  { name: 'Ocean',   g1: '#2193b0',  g2: '#6dd5ed',  angle: 135 },
+  { name: 'Forest',  g1: '#134e5e',  g2: '#71b280',  angle: 135 },
+  { name: 'Neon',    g1: '#f093fb',  g2: '#f5576c',  angle: 135 },
+  { name: 'Midnight',g1: '#0f0c29',  g2: '#302b63',  angle: 135 },
+  { name: 'Rose',    g1: '#ff9a9e',  g2: '#fecfef',  angle: 135 },
+  { name: 'Mint',    g1: '#a8edea',  g2: '#fed6e3',  angle: 135 },
+  { name: 'Amber',   g1: '#fa709a',  g2: '#fee140',  angle: 135 },
+  { name: 'Twilight',g1: '#4facfe',  g2: '#00f2fe',  angle: 135 },
+  { name: 'Lush',    g1: '#d4fc79',  g2: '#96e6a1',  angle: 135 },
+  { name: 'Royal',   g1: '#667eea',  g2: '#764ba2',  angle: 135 },
+  { name: 'Ember',   g1: '#e53935',  g2: '#ff6f00',  angle: 135 },
+];
+
+// ─── Shadow Presets ───
+const SHADOW_PRESETS = {
+  small:  { blur: 12, offsetX: 0, offsetY: 3,  opacity: 12 },
+  medium: { blur: 30, offsetX: 0, offsetY: 8,  opacity: 25 },
+  large:  { blur: 60, offsetX: 0, offsetY: 16, opacity: 35 },
+};
+
+// ─── Presets ───
+const PRESETS = {
+  clean: {
+    shadow: { enabled: false, blur: 0, offsetX: 0, offsetY: 0, color: '#000000', opacity: 0, preset: 'medium' },
+    corner: { radius: 8 },
+    padding: { size: 48 },
+    bg: { type: 'solid', color: '#ffffff', grad1: '#667eea', grad2: '#764ba2', angle: 135, templateName: null },
+    border: { enabled: false, width: 2, color: '#e0e0e0' },
+    device: { enabled: false, frame: 'browser', radius: 12 },
+  },
+  shadow: {
+    shadow: { enabled: true, blur: 40, offsetX: 0, offsetY: 10, color: '#000000', opacity: 25, preset: 'medium' },
+    corner: { radius: 12 },
+    padding: { size: 56 },
+    bg: { type: 'solid', color: '#ffffff', grad1: '#667eea', grad2: '#764ba2', angle: 135, templateName: null },
+    border: { enabled: false, width: 2, color: '#e0e0e0' },
+    device: { enabled: false, frame: 'browser', radius: 12 },
+  },
+  colorful: {
+    shadow: { enabled: true, blur: 35, offsetX: 0, offsetY: 8, color: '#667eea', opacity: 35, preset: 'medium' },
+    corner: { radius: 16 },
+    padding: { size: 64 },
+    bg: { type: 'gradient', color: '#ffffff', grad1: '#667eea', grad2: '#764ba2', angle: 135, templateName: null },
+    border: { enabled: false, width: 2, color: '#e0e0e0' },
+    device: { enabled: false, frame: 'browser', radius: 12 },
+  },
+  dark: {
+    shadow: { enabled: true, blur: 30, offsetX: 0, offsetY: 6, color: '#000000', opacity: 40, preset: 'medium' },
+    corner: { radius: 8 },
+    padding: { size: 48 },
+    bg: { type: 'solid', color: '#1a1a2e', grad1: '#667eea', grad2: '#764ba2', angle: 135, templateName: null },
+    border: { enabled: false, width: 2, color: '#e0e0e0' },
+    device: { enabled: false, frame: 'browser', radius: 12 },
+  },
+  modern: {
+    shadow: { enabled: true, blur: 60, offsetX: 0, offsetY: 12, color: '#000000', opacity: 15, preset: 'medium' },
+    corner: { radius: 20 },
+    padding: { size: 80 },
+    bg: { type: 'gradient', color: '#ffffff', grad1: '#f5f7fa', grad2: '#c3cfe2', angle: 135, templateName: null },
+    border: { enabled: false, width: 2, color: '#e0e0e0' },
+    device: { enabled: false, frame: 'browser', radius: 12 },
+  },
+};
+
+// ─── DOM refs ───
+const canvas = $('previewCanvas');
+const ctx = canvas.getContext('2d');
+const dropZone = $('dropZone');
+const canvasWrap = $('canvas-wrap');
+const previewArea = $('previewArea');
+const fileInput = $('fileInput');
+const exportBtn = $('exportBtn');
+
+// ─── Utility ───
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3), 16);
+  const g = parseInt(hex.slice(3,5), 16);
+  const b = parseInt(hex.slice(5,7), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+
+// ─── Bind Controls ───
+function bindSlider(id, valId, statePath, transform) {
+  const el = $(id);
+  const valEl = $(valId);
+  if (!el) return;
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    if (transform) {
+      const r = transform(v);
+      if (valEl) valEl.textContent = r;
+    } else {
+      if (valEl) valEl.textContent = v;
+    }
+    setNested(state, statePath, v);
+    scheduleRender();
+  });
+}
+
+function setNested(obj, path, value) {
+  const parts = path.split('.');
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i++) cur = cur[parts[i]];
+  cur[parts[parts.length - 1]] = value;
+}
+
+function bindToggle(id, statePath) {
+  const el = $(id);
+  if (!el) return;
+  el.addEventListener('change', () => {
+    setNested(state, statePath, el.checked);
+    enableDisableControls();
+    scheduleRender();
+  });
+}
+
+function bindColor(id, hexId, statePath) {
+  const el = $(id);
+  const hexEl = $(hexId);
+  if (!el) return;
+  el.addEventListener('input', () => {
+    if (hexEl) hexEl.textContent = el.value;
+    setNested(state, statePath, el.value);
+    scheduleRender();
+  });
+}
+
+// ─── Enable/Disable dependent controls ───
+function enableDisableControls() {
+  const shadowCtrls = ['shadowBlur','shadowOffsetX','shadowOffsetY','shadowColor','shadowOpacity'];
+  shadowCtrls.forEach(id => {
+    const el = $(id);
+    if (el) el.disabled = !state.shadow.enabled;
+  });
+  $$('.shadow-preset-btn').forEach(b => {
+    b.disabled = !state.shadow.enabled;
+  });
+  const borderCtrls = ['borderWidth','borderColor'];
+  borderCtrls.forEach(id => {
+    const el = $(id);
+    if (el) el.disabled = !state.border.enabled;
+  });
+  const frameOpts = $$('.frame-option');
+  frameOpts.forEach(b => b.style.opacity = state.device.enabled ? '1' : '0.4');
+  $('frameRadius').disabled = !state.device.enabled;
+}
+
+// ─── Panel Collapse ───
+$$('.panel-group-header').forEach(h => {
+  h.addEventListener('click', () => {
+    h.classList.toggle('collapsed');
+  });
+});
+
+// ─── Apply State from Preset ───
+function applyPreset(name) {
+  const p = PRESETS[name];
+  if (!p) return;
+
+  // Preserve text and aspect ratio settings across preset changes
+  const savedText = { ...state.text };
+  const savedAspect = { ...state.aspectRatio };
+
+  state.shadow = { ...p.shadow };
+  state.corner = { ...p.corner };
+  state.padding = { ...p.padding };
+  state.bg = { ...p.bg };
+  state.border = { ...p.border };
+  state.device = { ...p.device };
+
+  state.text = savedText;
+  state.aspectRatio = savedAspect;
+
+  // Update UI
+  syncUIFromState();
+  enableDisableControls();
+  scheduleRender();
+}
+
+// ─── Sync UI <- State ───
+function syncUIFromState() {
+  // Shadow
+  $('shadowEnabled').checked = state.shadow.enabled;
+  $('shadowBlur').value = state.shadow.blur;
+  $('shadowBlurVal').textContent = state.shadow.blur;
+  $('shadowOffsetX').value = state.shadow.offsetX;
+  $('shadowOffsetXVal').textContent = state.shadow.offsetX;
+  $('shadowOffsetY').value = state.shadow.offsetY;
+  $('shadowOffsetYVal').textContent = state.shadow.offsetY;
+  $('shadowColor').value = state.shadow.color;
+  $('shadowColorHex').textContent = state.shadow.color;
+  $('shadowOpacity').value = state.shadow.opacity;
+  $('shadowOpacityVal').textContent = state.shadow.opacity + '%';
+
+  // Shadow preset buttons
+  $$('.shadow-preset-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.shadow === state.shadow.preset);
+  });
+
+  // Corner
+  $('cornerRadius').value = state.corner.radius;
+  $('cornerRadiusVal').textContent = state.corner.radius;
+
+  // Padding
+  $('paddingSize').value = state.padding.size;
+  $('paddingSizeVal').textContent = state.padding.size;
+
+  // Background
+  $$('.bg-type-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.bgtype === state.bg.type);
+  });
+  $('bgSolidCtrl').style.display = state.bg.type === 'solid' ? '' : 'none';
+  $('bgGradientCtrl').style.display = state.bg.type === 'gradient' ? '' : 'none';
+  $('bgColor').value = state.bg.color;
+  $('bgColorHex').textContent = state.bg.color;
+  $('bgGrad1').value = state.bg.grad1;
+  $('bgGrad1Hex').textContent = state.bg.grad1;
+  $('bgGrad2').value = state.bg.grad2;
+  $('bgGrad2Hex').textContent = state.bg.grad2;
+  $('bgGradAngle').value = state.bg.angle;
+  $('bgGradAngleVal').textContent = state.bg.angle + '°';
+
+  // Swatches active
+  $$('#bgSwatches .swatch').forEach(s => {
+    s.classList.toggle('active', s.dataset.color === state.bg.color);
+  });
+  $$('#gradSwatches .gradient-swatch').forEach(s => {
+    s.classList.toggle('active', s.dataset.g1 === state.bg.grad1 && s.dataset.g2 === state.bg.grad2);
+  });
+
+  // Template buttons active
+  $$('.template-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.template === state.bg.templateName);
+  });
+
+  // Border
+  $('borderEnabled').checked = state.border.enabled;
+  $('borderWidth').value = state.border.width;
+  $('borderWidthVal').textContent = state.border.width;
+  $('borderColor').value = state.border.color;
+  $('borderColorHex').textContent = state.border.color;
+
+  // Device
+  $('deviceEnabled').checked = state.device.enabled;
+  $('frameRadius').value = state.device.radius;
+  $('frameRadiusVal').textContent = state.device.radius;
+  $$('.frame-option').forEach(b => {
+    b.classList.toggle('active', b.dataset.frame === state.device.frame);
+  });
+
+  // Text overlay
+  $('textEnabled').checked = state.text.enabled;
+  $('textContent').value = state.text.content;
+  $('textFontSize').value = state.text.fontSize;
+  $('textFontSizeVal').textContent = state.text.fontSize;
+  $('textColor').value = state.text.color;
+  $('textColorHex').textContent = state.text.color;
+  $('textFont').value = state.text.font;
+
+  $$('#textBody .bg-type-btn[data-textalign]').forEach(b => {
+    b.classList.toggle('active', b.dataset.textalign === state.text.alignH);
+  });
+  $$('#textBody .bg-type-btn[data-textvalign]').forEach(b => {
+    b.classList.toggle('active', b.dataset.textvalign === state.text.alignV);
+  });
+
+  // Aspect ratio
+  $$('#aspectRatioSelector .preset-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.ratio === state.aspectRatio.mode);
+  });
+}
+
+// ─── Rendering ───
+let renderTimer = null;
+function scheduleRender() {
+  if (!state.img) return;
+  clearTimeout(renderTimer);
+  renderTimer = setTimeout(render, 30);
+}
+
+function render() {
+  if (!state.img) return;
+
+  const imgW = state.origW;
+  const imgH = state.origH;
+  const pad = state.padding.size;
+  const isDevice = state.device.enabled;
+
+  // Calculate canvas size
+  let canvasW, canvasH, contentX, contentY, contentW, contentH;
+
+  if (isDevice) {
+    // Device frame rendering
+    if (state.device.frame === 'browser') {
+      const titleBarH = Math.round(Math.min(48, imgH * 0.07));
+      const urlBarH = Math.round(Math.min(36, imgH * 0.055));
+      const chromeH = titleBarH + urlBarH;
+      const sidePad = Math.round(Math.min(12, imgW * 0.015));
+
+      contentX = pad + sidePad;
+      contentY = pad + chromeH;
+      contentW = imgW;
+      contentH = imgH;
+
+      canvasW = imgW + pad * 2 + sidePad * 2;
+      canvasH = imgH + pad * 2 + chromeH;
+    } else {
+      // Phone frame
+      const bezelTop = Math.round(Math.min(50, imgH * 0.06));
+      const bezelBottom = Math.round(Math.min(40, imgH * 0.05));
+      const bezelSide = Math.round(Math.min(16, imgW * 0.025));
+
+      contentX = pad + bezelSide;
+      contentY = pad + bezelTop;
+      contentW = imgW;
+      contentH = imgH;
+
+      canvasW = imgW + pad * 2 + bezelSide * 2;
+      canvasH = imgH + pad * 2 + bezelTop + bezelBottom;
+    }
+  } else {
+    contentX = pad;
+    contentY = pad;
+    contentW = imgW;
+    contentH = imgH;
+    canvasW = imgW + pad * 2;
+    canvasH = imgH + pad * 2;
+  }
+
+  // ─── Aspect Ratio Letterbox ───
+  let letterX = 0, letterY = 0;
+  if (state.aspectRatio.mode !== 'original') {
+    const [rw, rh] = state.aspectRatio.mode.split(':').map(Number);
+    const targetRatio = rw / rh;
+    const currentRatio = canvasW / canvasH;
+    if (currentRatio > targetRatio) {
+      const newH = canvasW / targetRatio;
+      letterY = (newH - canvasH) / 2;
+      canvasH = newH;
+    } else {
+      const newW = canvasH * targetRatio;
+      letterX = (newW - canvasW) / 2;
+      canvasW = newW;
+    }
+  }
+
+  // Content area dimensions (before letterbox)
+  const contentAreaW = canvasW - letterX * 2;
+  const contentAreaH = canvasH - letterY * 2;
+
+  // Set canvas size
+  canvas.width = canvasW;
+  canvas.height = canvasH;
+
+  // ─── Draw Background ───
+  if (state.bg.type === 'solid') {
+    ctx.fillStyle = state.bg.color;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+  } else {
+    const angle = state.bg.angle * Math.PI / 180;
+    const cx = canvasW / 2, cy = canvasH / 2;
+    const r = Math.sqrt(cx * cx + cy * cy) * 1.5;
+    const sx = cx - r * Math.cos(angle);
+    const sy = cy - r * Math.sin(angle);
+    const ex = cx + r * Math.cos(angle);
+    const ey = cy + r * Math.sin(angle);
+    const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+    grad.addColorStop(0, state.bg.grad1);
+    grad.addColorStop(1, state.bg.grad2);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvasW, canvasH);
+  }
+
+  // ─── Apply letterbox translation so all content is centered ───
+  ctx.save();
+  if (letterX || letterY) {
+    ctx.translate(letterX, letterY);
+  }
+
+  // ─── Draw Device Frame ───
+  if (isDevice) {
+    const r = state.device.radius;
+    const fr = state.device.frame;
+
+    // Frame shadow
+    if (state.shadow.enabled) {
+      ctx.save();
+      ctx.shadowColor = hexToRgba(state.shadow.color, state.shadow.opacity / 100);
+      ctx.shadowBlur = state.shadow.blur;
+      ctx.shadowOffsetX = state.shadow.offsetX;
+      ctx.shadowOffsetY = state.shadow.offsetY;
+      roundRect(ctx, pad - 2, pad - 2, contentAreaW - pad * 2 + 4, contentAreaH - pad * 2 + 4, r);
+      ctx.fillStyle = 'transparent';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Frame body
+    ctx.save();
+    roundRect(ctx, pad, pad, contentAreaW - pad * 2, contentAreaH - pad * 2, r);
+    ctx.fillStyle = fr === 'phone' ? '#1a1a1a' : '#ffffff';
+    ctx.fill();
+    if (state.border.enabled) {
+      ctx.strokeStyle = state.border.color;
+      ctx.lineWidth = state.border.width;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Content area (where image goes) - clip inside frame
+    ctx.save();
+    const innerR = Math.max(0, r - 4);
+    roundRect(ctx, contentX, contentY, contentW, contentH, innerR);
+    ctx.clip();
+
+    // Draw image in content area
+    ctx.drawImage(state.img, contentX, contentY, contentW, contentH);
+    ctx.restore();
+
+    // ─── Device Chrome Details ───
+    if (fr === 'browser') {
+      drawBrowserChrome(pad, contentAreaW);
+    } else if (fr === 'phone') {
+      drawPhoneChrome(pad, contentAreaW, contentAreaH);
+    }
+
+  } else {
+    // ─── No Device Frame ───
+
+    // Shadow
+    if (state.shadow.enabled) {
+      ctx.save();
+      ctx.shadowColor = hexToRgba(state.shadow.color, state.shadow.opacity / 100);
+      ctx.shadowBlur = state.shadow.blur;
+      ctx.shadowOffsetX = state.shadow.offsetX;
+      ctx.shadowOffsetY = state.shadow.offsetY;
+      roundRect(ctx, contentX, contentY, contentW, contentH, state.corner.radius);
+      ctx.fillStyle = 'transparent';
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Image with corners
+    ctx.save();
+    roundRect(ctx, contentX, contentY, contentW, contentH, state.corner.radius);
+    ctx.clip();
+    ctx.drawImage(state.img, contentX, contentY, contentW, contentH);
+    ctx.restore();
+
+    // Border
+    if (state.border.enabled) {
+      ctx.save();
+      roundRect(ctx, contentX, contentY, contentW, contentH, state.corner.radius);
+      ctx.strokeStyle = state.border.color;
+      ctx.lineWidth = state.border.width;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // ─── Text Overlay ───
+  if (state.text.enabled && state.text.content.trim()) {
+    drawTextOverlay(contentAreaW, contentAreaH);
+  }
+
+  // ─── Restore letterbox translation ───
+  ctx.restore();
+
+  // Apply zoom via CSS transform
+  const zoom = state.zoom;
+  canvas.style.transform = `scale(${zoom})`;
+  canvas.style.transformOrigin = 'center center';
+
+  exportBtn.disabled = false;
+}
+
+// ─── Text Overlay Drawing ───
+function drawTextOverlay(areaW, areaH) {
+  const s = state.text;
+  const fontSize = s.fontSize;
+  const fontFamily = s.font;
+  const margin = 24;
+
+  ctx.font = `${fontSize}px ${fontFamily}`;
+  ctx.fillStyle = s.color;
+
+  // Horizontal alignment
+  let x;
+  switch (s.alignH) {
+    case 'left':
+      ctx.textAlign = 'left';
+      x = margin;
+      break;
+    case 'center':
+      ctx.textAlign = 'center';
+      x = areaW / 2;
+      break;
+    case 'right':
+      ctx.textAlign = 'right';
+      x = areaW - margin;
+      break;
+  }
+
+  // Vertical alignment
+  let y;
+  switch (s.alignV) {
+    case 'top':
+      ctx.textBaseline = 'top';
+      y = margin;
+      break;
+    case 'center':
+      ctx.textBaseline = 'middle';
+      y = areaH / 2;
+      break;
+    case 'bottom':
+      ctx.textBaseline = 'bottom';
+      y = areaH - margin;
+      break;
+  }
+
+  // Subtle text shadow for readability
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.4)';
+  ctx.shadowBlur = 8;
+  ctx.shadowOffsetX = 1;
+  ctx.shadowOffsetY = 1;
+  ctx.fillText(s.content, x, y);
+  ctx.restore();
+}
+
+function chromeHeight() {
+  const imgH = state.origH;
+  const titleBarH = Math.round(Math.min(48, imgH * 0.07));
+  const urlBarH = Math.round(Math.min(36, imgH * 0.055));
+  return titleBarH + urlBarH;
+}
+
+function drawBrowserChrome(left, right) {
+  const imgH = state.origH;
+  const titleBarH = Math.round(Math.min(48, imgH * 0.07));
+  const urlBarH = Math.round(Math.min(36, imgH * 0.055));
+  const pad = state.padding.size;
+
+  // Title bar background
+  ctx.fillStyle = '#f0f0f0';
+  ctx.fillRect(pad, pad, right - pad * 2, titleBarH);
+
+  // Traffic lights
+  const dotR = 5;
+  const dotY = pad + titleBarH / 2;
+  const dots = [
+    { x: pad + 18, color: '#ff5f57' },
+    { x: pad + 36, color: '#febc2e' },
+    { x: pad + 54, color: '#28c840' },
+  ];
+  dots.forEach(d => {
+    ctx.beginPath();
+    ctx.arc(d.x, dotY, dotR, 0, Math.PI * 2);
+    ctx.fillStyle = d.color;
+    ctx.fill();
+  });
+
+  // URL bar
+  const urlBarY = pad + titleBarH;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(pad, urlBarY, right - pad * 2, urlBarH);
+  ctx.strokeStyle = '#e0e0e0';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(pad, urlBarY, right - pad * 2, urlBarH);
+
+  // URL text
+  ctx.fillStyle = '#999999';
+  ctx.font = '11px sans-serif';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('https://example.com', pad + 14, urlBarY + urlBarH / 2);
+
+  // Separator line at bottom of chrome
+  ctx.strokeStyle = '#e0e0e0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(pad, urlBarY + urlBarH);
+  ctx.lineTo(right - pad, urlBarY + urlBarH);
+  ctx.stroke();
+}
+
+function drawPhoneChrome(left, right, bottom) {
+  const pad = state.padding.size;
+  const frameW = right - pad * 2;
+  const frameH = bottom - pad * 2;
+  const frameCx = pad + frameW / 2;
+
+  // Notch
+  const notchW = 80;
+  const notchH = 22;
+  const notchX = frameCx - notchW / 2;
+  const notchY = pad + 6;
+  ctx.fillStyle = '#0a0a0a';
+  roundRect(ctx, notchX, notchY, notchW, notchH, 11);
+  ctx.fill();
+
+  // Camera dot in notch
+  ctx.beginPath();
+  ctx.arc(notchX + notchW / 2, notchY + notchH / 2, 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#1a1a3e';
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(notchX + notchW / 2, notchY + notchH / 2, 2, 0, Math.PI * 2);
+  ctx.fillStyle = '#2a2a5e';
+  ctx.fill();
+
+  // Home indicator
+  const homeW = 120;
+  const homeH = 4;
+  const homeX = frameCx - homeW / 2;
+  const homeY = bottom - pad - 10;
+  roundRect(ctx, homeX, homeY, homeW, homeH, 2);
+  ctx.fillStyle = '#333333';
+  ctx.fill();
+
+  // Side buttons (subtle)
+  const btnH = 30;
+  const btnW = 2;
+  const btnY1 = pad + frameH * 0.2;
+  const btnY2 = pad + frameH * 0.35;
+  ctx.fillStyle = '#2a2a2a';
+  ctx.fillRect(pad - btnW - 1, btnY1, btnW, btnH);
+  ctx.fillRect(pad - btnW - 1, btnY2, btnW, btnH);
+  ctx.fillRect(right - pad + 1, btnY1, btnW, btnH);
+}
+
+// ─── Round Rect Helper ───
+function roundRect(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+// ─── Load Image ───
+function loadImage(file) {
+  state.fileName = file.name || '';
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      state.img = img;
+      state.origW = img.width;
+      state.origH = img.height;
+      dropZone.style.display = 'none';
+      canvasWrap.style.display = 'flex';
+      scheduleRender();
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ─── Upload ───
+$('uploadBtn').addEventListener('click', () => fileInput.click());
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadImage(fileInput.files[0]);
+});
+
+// ─── Drag & Drop ───
+let dragCounter = 0;
+
+previewArea.addEventListener('dragenter', e => {
+  e.preventDefault();
+  dragCounter++;
+  previewArea.classList.add('drag-over');
+});
+previewArea.addEventListener('dragleave', e => {
+  e.preventDefault();
+  dragCounter--;
+  if (dragCounter <= 0) {
+    dragCounter = 0;
+    previewArea.classList.remove('drag-over');
+  }
+});
+previewArea.addEventListener('dragover', e => e.preventDefault());
+previewArea.addEventListener('drop', e => {
+  e.preventDefault();
+  previewArea.classList.remove('drag-over');
+  dragCounter = 0;
+  const files = e.dataTransfer.files;
+  if (files.length > 0 && files[0].type.startsWith('image/')) {
+    loadImage(files[0]);
+  }
+});
+
+// ─── Paste ───
+document.addEventListener('paste', e => {
+  const items = e.clipboardData.items;
+  for (const item of items) {
+    if (item.type.startsWith('image/')) {
+      const file = item.getAsFile();
+      if (file) loadImage(file);
+      break;
+    }
+  }
+});
+
+// ─── Zoom ───
+$('zoomRange').addEventListener('input', () => {
+  const v = parseFloat($('zoomRange').value);
+  state.zoom = v;
+  $('zoomLabel').textContent = Math.round(v * 100) + '%';
+  if (state.img) scheduleRender();
+});
+
+// ─── Export ───
+$('exportBtn').addEventListener('click', exportPNG);
+
+function exportPNG() {
+  if (!state.img) return;
+
+  // Canvas is always rendered at full resolution (zoom is CSS-only),
+  // so toDataURL captures the full-quality image directly
+  const link = document.createElement('a');
+  const ts = new Date().toISOString().slice(0,19).replace(/[:-]/g, '');
+  const name = state.fileName ? state.fileName.replace(/\.[^.]+$/, '') : 'screenshot';
+  link.download = `${name}-picglow-${ts}.png`;
+  link.href = canvas.toDataURL('image/png');
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
+
+// ─── Preset Buttons ───
+$$('.preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    applyPreset(btn.dataset.preset);
+  });
+});
+
+// ─── Background Type ───
+$$('.bg-type-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('.bg-type-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.bg.type = btn.dataset.bgtype;
+    syncUIFromState();
+    scheduleRender();
+  });
+});
+
+// ─── Background Swatches ───
+$$('#bgSwatches .swatch').forEach(s => {
+  s.addEventListener('click', () => {
+    $$('#bgSwatches .swatch').forEach(w => w.classList.remove('active'));
+    s.classList.add('active');
+    const c = s.dataset.color;
+    state.bg.color = c;
+    state.bg.templateName = null;
+    $('bgColor').value = c;
+    $('bgColorHex').textContent = c;
+    syncUIFromState();
+    scheduleRender();
+  });
+});
+
+// ─── Gradient Swatches ───
+$$('#gradSwatches .gradient-swatch').forEach(s => {
+  s.addEventListener('click', () => {
+    $$('#gradSwatches .gradient-swatch').forEach(w => w.classList.remove('active'));
+    s.classList.add('active');
+    state.bg.grad1 = s.dataset.g1;
+    state.bg.grad2 = s.dataset.g2;
+    state.bg.angle = parseInt(s.dataset.angle) || 135;
+    state.bg.templateName = null;
+    $('bgGrad1').value = s.dataset.g1;
+    $('bgGrad1Hex').textContent = s.dataset.g1;
+    $('bgGrad2').value = s.dataset.g2;
+    $('bgGrad2Hex').textContent = s.dataset.g2;
+    $('bgGradAngle').value = state.bg.angle;
+    $('bgGradAngleVal').textContent = state.bg.angle + '°';
+    syncUIFromState();
+    scheduleRender();
+  });
+});
+
+// ─── Frame Selection ───
+$$('.frame-option').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!state.device.enabled) return;
+    $$('.frame-option').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.device.frame = btn.dataset.frame;
+    scheduleRender();
+  });
+});
+
+// ─── Shadow Preset Buttons ───
+$$('.shadow-preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (!state.shadow.enabled) return;
+    const name = btn.dataset.shadow;
+    const p = SHADOW_PRESETS[name];
+    if (!p) return;
+
+    $$('.shadow-preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    state.shadow.blur = p.blur;
+    state.shadow.offsetX = p.offsetX;
+    state.shadow.offsetY = p.offsetY;
+    state.shadow.opacity = p.opacity;
+    state.shadow.preset = name;
+
+    // Sync UI
+    $('shadowBlur').value = p.blur;
+    $('shadowBlurVal').textContent = p.blur;
+    $('shadowOffsetX').value = p.offsetX;
+    $('shadowOffsetXVal').textContent = p.offsetX;
+    $('shadowOffsetY').value = p.offsetY;
+    $('shadowOffsetYVal').textContent = p.offsetY;
+    $('shadowOpacity').value = p.opacity;
+    $('shadowOpacityVal').textContent = p.opacity + '%';
+
+    scheduleRender();
+  });
+});
+
+// ─── Background Template Selector ───
+function initTemplates() {
+  const grid = $('templateGrid');
+  BG_TEMPLATES.forEach(t => {
+    const btn = document.createElement('button');
+    btn.className = 'template-btn';
+    btn.dataset.template = t.name;
+    btn.style.background = `linear-gradient(135deg,${t.g1},${t.g2})`;
+    btn.textContent = t.name;
+    btn.addEventListener('click', () => {
+      // Switch to gradient mode
+      state.bg.type = 'gradient';
+      state.bg.grad1 = t.g1;
+      state.bg.grad2 = t.g2;
+      state.bg.angle = t.angle;
+      state.bg.templateName = t.name;
+
+      $('bgGrad1').value = t.g1;
+      $('bgGrad1Hex').textContent = t.g1;
+      $('bgGrad2').value = t.g2;
+      $('bgGrad2Hex').textContent = t.g2;
+      $('bgGradAngle').value = t.angle;
+      $('bgGradAngleVal').textContent = t.angle + '°';
+
+      syncUIFromState();
+      scheduleRender();
+    });
+    grid.appendChild(btn);
+  });
+}
+initTemplates();
+
+// ─── Aspect Ratio Buttons ───
+$$('#aspectRatioSelector .preset-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#aspectRatioSelector .preset-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.aspectRatio.mode = btn.dataset.ratio;
+    scheduleRender();
+  });
+});
+
+// ─── Text Overlay Controls ───
+$('textEnabled').addEventListener('change', () => {
+  state.text.enabled = $('textEnabled').checked;
+  scheduleRender();
+});
+
+$('textContent').addEventListener('input', () => {
+  state.text.content = $('textContent').value;
+  scheduleRender();
+});
+
+bindSlider('textFontSize', 'textFontSizeVal', 'text.fontSize');
+bindColor('textColor', 'textColorHex', 'text.color');
+
+$('textFont').addEventListener('change', () => {
+  state.text.font = $('textFont').value;
+  scheduleRender();
+});
+
+// Text alignment buttons
+$$('#textBody .bg-type-btn[data-textalign]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#textBody .bg-type-btn[data-textalign]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.text.alignH = btn.dataset.textalign;
+    scheduleRender();
+  });
+});
+
+$$('#textBody .bg-type-btn[data-textvalign]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    $$('#textBody .bg-type-btn[data-textvalign]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.text.alignV = btn.dataset.textvalign;
+    scheduleRender();
+  });
+});
+
+// ─── Init Controls ───
+bindSlider('shadowBlur', 'shadowBlurVal', 'shadow.blur');
+bindSlider('shadowOffsetX', 'shadowOffsetXVal', 'shadow.offsetX');
+bindSlider('shadowOffsetY', 'shadowOffsetYVal', 'shadow.offsetY');
+bindSlider('shadowOpacity', 'shadowOpacityVal', 'shadow.opacity', v => v + '%');
+bindColor('shadowColor', 'shadowColorHex', 'shadow.color');
+
+bindSlider('cornerRadius', 'cornerRadiusVal', 'corner.radius');
+bindSlider('paddingSize', 'paddingSizeVal', 'padding.size');
+bindColor('bgColor', 'bgColorHex', 'bg.color');
+bindColor('bgGrad1', 'bgGrad1Hex', 'bg.grad1');
+bindColor('bgGrad2', 'bgGrad2Hex', 'bg.grad2');
+bindSlider('bgGradAngle', 'bgGradAngleVal', 'bg.angle', v => v + '°');
+
+bindToggle('shadowEnabled', 'shadow.enabled');
+bindToggle('borderEnabled', 'border.enabled');
+bindToggle('deviceEnabled', 'device.enabled');
+
+bindSlider('borderWidth', 'borderWidthVal', 'border.width');
+bindColor('borderColor', 'borderColorHex', 'border.color');
+
+bindSlider('frameRadius', 'frameRadiusVal', 'device.radius');
+
+// ─── Initial state ───
+enableDisableControls();
+
+console.log('PicGlow ready ✨');
+</script>
+</body>
+</html>

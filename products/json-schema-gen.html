@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JSON Schema Gen — JSON Schema Generator from JSON</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:860px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:6px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px}
+textarea,input[type="text"],select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);resize:vertical;outline:none}
+textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:120px;font-family:'Cascadia Code','Fira Code',monospace;font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:100px}
+.output-area{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;min-height:60px;position:relative}
+.copy-btn{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:11px;z-index:2}
+.copy-btn:hover{color:var(--text);border-color:var(--accent)}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+.related-tools{max-width:860px;margin:40px auto 0;padding:0 20px}
+.related-tools h2{font-size:18px;margin-bottom:16px;color:var(--text)}
+.related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.related-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-decoration:none;color:var(--text);transition:all .15s;display:flex;flex-direction:column;gap:6px}
+.related-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.related-icon{font-size:24px}
+.related-name{font-weight:600;font-size:14px}
+.related-desc{font-size:12px;color:var(--text2)}
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+.stats{font-size:13px;color:var(--text2);margin-top:8px}
+.warn{background:rgba(245,158,11,0.15);border:1px solid var(--orange);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--orange);margin-bottom:12px}
+pre{font-family:'Cascadia Code','Fira Code',monospace;font-size:13px;white-space:pre-wrap;word-break:break-all;margin:0;line-height:1.6}
+.json-tree{font-family:'Cascadia Code','Fira Code',monospace;font-size:12px;line-height:1.6}
+.json-tree .key{color:#569cd6}
+.json-tree .str{color:#6a9955}
+.json-tree .num{color:#dcdcaa}
+.json-tree .bool{color:#569cd6}
+.json-tree .null{color:#808080}
+.json-tree .bracket{color:#d4d4d4}
+.compact-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.compact-row>*{flex:0;min-width:auto}
+.compact-row select{padding:6px 10px;font-size:12px;min-width:80px;width:auto}
+.tree-card{max-height:300px;overflow-y:auto}
+.tree-card .type-badge{display:inline-block;padding:1px 6px;border-radius:3px;font-size:10px;margin-left:4px;vertical-align:middle}
+.type-badge-string{background:rgba(106,153,85,0.2);color:#6a9955}
+.type-badge-number{background:rgba(220,220,202,0.2);color:#dcdcaa}
+.type-badge-integer{background:rgba(220,220,202,0.2);color:#dcdcaa}
+.type-badge-boolean{background:rgba(86,156,214,0.2);color:#569cd6}
+.type-badge-object{background:rgba(86,156,214,0.2);color:#569cd6}
+.type-badge-array{background:rgba(86,156,214,0.2);color:#569cd6}
+.type-badge-null{background:rgba(128,128,128,0.2);color:#808080}
+</style>
+</head>
+<body>
+<header>
+  <h1>JSON Schema Gen</h1>
+  <p>Generate JSON Schema (draft-07) from any JSON — automatic type inference with format detection</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="compact-row">
+      <label style="font-size:12px;color:var(--text2);flex:0;min-width:auto">Example:</label>
+      <select id="exampleSelect" onchange="loadSelectedExample()" style="width:auto;min-width:140px;padding:5px 8px;font-size:12px">
+        <option value="users">Users array</option>
+        <option value="product">Single product</option>
+        <option value="nested">Deeply nested</option>
+        <option value="simple">Simple values</option>
+      </select>
+    </div>
+    <textarea id="input" placeholder="Paste any JSON here..." style="min-height:170px"></textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn btn-primary" onclick="generate()">Generate Schema</button>
+      <button class="btn btn-outline" onclick="loadSelectedExample()">Load Example</button>
+      <button class="btn btn-outline" onclick="$('input').value='';$('outputCard').style.display='none';$('errorMsg').style.display='none'" style="flex:0.5">Clear</button>
+    </div>
+  </div>
+  <div class="warn" id="errorMsg" style="display:none"></div>
+  <div class="card" id="outputCard" style="display:none">
+    <h2>Generated Schema (draft-07)</h2>
+    <div class="output-area" style="min-height:80px;padding:0;margin-bottom:12px">
+      <pre id="schemaOutput" style="padding:14px;margin:0;overflow:auto;max-height:500px"></pre>
+      <button class="copy-btn" onclick="copySchema()">Copy</button>
+    </div>
+    <div id="treePreview" class="card tree-card" style="padding:12px;margin-bottom:8px">
+      <h2 style="font-size:13px;margin-bottom:8px">Schema Structure Preview</h2>
+      <div id="treeContent" class="json-tree"></div>
+    </div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="json-formatter.html" class="related-card">
+      <span class="related-icon">📋</span>
+      <span class="related-name">JSONFormatter</span>
+      <span class="related-desc">Format and validate JSON</span>
+    </a>
+    <a href="csv-json-converter.html" class="related-card">
+      <span class="related-icon">🔄</span>
+      <span class="related-name">CSVJSONConverter</span>
+      <span class="related-desc">Convert between CSV and JSON</span>
+    </a>
+    <a href="jwt-debugger.html" class="related-card">
+      <span class="related-icon">🔑</span>
+      <span class="related-name">JWTDebugger</span>
+      <span class="related-desc">Inspect and debug JWT tokens</span>
+    </a>
+    <a href="api-playground.html" class="related-card">
+      <span class="related-icon">🧪</span>
+      <span class="related-name">APIPlayground</span>
+      <span class="related-desc">Test API endpoints</span>
+    </a>
+  </div>
+</section>
+
+<footer>JSON Schema Gen &copy; 2026 — $4 lifetime · No subscription</footer>
+<script>
+function $(id){return document.getElementById(id)}
+function toast(msg,type){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}
+function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('Copied!')).catch(()=>toast('Copy failed','error'))}
+
+const EXM = {
+  users: JSON.stringify([{id:1,name:"Alice",email:"alice@example.com",age:30,isActive:true,registeredAt:"2024-01-15T10:30:00Z",website:"https://alice.dev",tags:["admin","user"],address:{street:"123 Main St",city:"Springfield"}},{id:2,name:"Bob",email:"bob@test.com",age:25,isActive:false,registeredAt:"2024-03-20T08:15:00Z",tags:["user"],address:{street:"456 Oak Ave",city:"Portland"}}],null,2),
+  product: JSON.stringify({id:"prod_123abc",name:"Wireless Keyboard",price:59.99,inStock:true,category:"electronics",releaseDate:"2024-06-15",dimensions:{width:36,height:12,depth:3,unit:"cm"},reviews:[{author:"John",rating:4,comment:"Great keyboard!"},{author:"Jane",rating:5,comment:"Love it"}],metadata:null},null,2),
+  nested: JSON.stringify({apiVersion:"2.1",config:{debug:false,features:{darkMode:true,notifications:{push:{enabled:true,interval:30},email:{enabled:false,address:""}}}},endpoints:[{path:"/users",methods:["GET","POST"],rateLimit:100},{path:"/products",methods:["GET"],rateLimit:200}]},null,2),
+  simple: JSON.stringify({name:"Widget",count:42,price:19.99,active:true,notes:null,tags:["sale","new"]},null,2)
+};
+
+const DATE_ONLY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const URI_RE = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function detectType(value) {
+  if (value === null || value === undefined) return { type: 'null' };
+  const t = typeof value;
+  if (t === 'string') {
+    if (DATE_ONLY_RE.test(value)) return { type: 'string', format: 'date' };
+    if (DATE_RE.test(value)) return { type: 'string', format: 'date-time' };
+    if (EMAIL_RE.test(value)) return { type: 'string', format: 'email' };
+    if (URI_RE.test(value)) return { type: 'string', format: 'uri' };
+    if (UUID_RE.test(value)) return { type: 'string', format: 'uuid' };
+    return { type: 'string' };
+  }
+  if (t === 'number') {
+    return Number.isInteger(value) ? { type: 'integer' } : { type: 'number' };
+  }
+  if (t === 'boolean') return { type: 'boolean' };
+  if (Array.isArray(value)) {
+    if (value.length === 0) return { type: 'array', items: {} };
+    const itemSchemas = value.map(v => detectType(v));
+    const merged = mergeItemTypes(itemSchemas, value);
+    return { type: 'array', items: merged };
+  }
+  if (t === 'object') {
+    const props = {}, req = [];
+    Object.keys(value).forEach(k => { props[k] = detectType(value[k]); req.push(k); });
+    const obj = { type: 'object', properties: props };
+    if (req.length > 0) obj.required = req;
+    return obj;
+  }
+  return { type: typeof value };
+}
+
+function mergeItemTypes(schemas, values) {
+  if (schemas.length === 0) return {};
+  const allTypes = [...new Set(schemas.map(s => s.type))];
+  const merged = {};
+
+  if (allTypes.length === 1) { merged.type = allTypes[0]; }
+  else { merged.anyOf = schemas.map(simplifySchema); return merged; }
+
+  if (merged.type === 'object') {
+    const allProps = new Set();
+    schemas.forEach(s => { if (s.properties) Object.keys(s.properties).forEach(k => allProps.add(k)); });
+    merged.properties = {};
+    merged.required = [];
+    const propCount = {};
+    schemas.forEach(s => {
+      if (s.required) s.required.forEach(k => { propCount[k] = (propCount[k] || 0) + 1; });
+    });
+    Object.entries(propCount).forEach(([k, c]) => { if (c === schemas.length) merged.required.push(k); });
+    if (merged.required.length === 0) delete merged.required;
+    allProps.forEach(k => {
+      const matching = schemas.filter(s => s.properties && s.properties[k]).map(s => s.properties[k]);
+      merged.properties[k] = matching.reduce((a, b) => mergeSchemas(a, b));
+    });
+  }
+
+  if (merged.type === 'array') {
+    const items = schemas.filter(s => s.items).map(s => s.items);
+    if (items.length > 0) merged.items = items.reduce((a, b) => mergeSchemas(a, b));
+  }
+
+  if (merged.type === 'string') {
+    const fmts = schemas.filter(s => s.format).map(s => s.format);
+    if (fmts.length > 0) {
+      merged.format = fmts.sort((a,b) => fmts.filter(f=>f===b).length - fmts.filter(f=>f===a).length)[0];
+    }
+  }
+
+  return merged;
+}
+
+function mergeSchemas(a, b) {
+  if (!a || Object.keys(a).length === 0) return JSON.parse(JSON.stringify(b));
+  if (!b || Object.keys(b).length === 0) return JSON.parse(JSON.stringify(a));
+  if (a.type !== b.type) return { anyOf: [simplifySchema(a), simplifySchema(b)] };
+  const m = JSON.parse(JSON.stringify(a));
+  if (b.format && !m.format) m.format = b.format;
+  if (b.properties && m.properties) {
+    Object.entries(b.properties).forEach(([k, v]) => {
+      m.properties[k] = m.properties[k] ? mergeSchemas(m.properties[k], v) : v;
+    });
+  }
+  if (b.required && m.required) b.required.forEach(k => { if (!m.required.includes(k)) m.required.push(k); });
+  return m;
+}
+
+function simplifySchema(s) {
+  const r = {};
+  if (s.type) r.type = s.type;
+  if (s.format) r.format = s.format;
+  if (s.properties) r.properties = s.properties;
+  if (s.required) r.required = s.required;
+  if (s.items) r.items = s.items;
+  return r;
+}
+
+function generateSchema(json) {
+  const parsed = typeof json === 'string' ? JSON.parse(json) : json;
+  const rootType = detectType(parsed);
+  const schema = { $schema: "http://json-schema.org/draft-07/schema#", ...rootType };
+  if (schema.type === 'object') schema.additionalProperties = false;
+  return schema;
+}
+
+function generate() {
+  const input = $('input').value.trim();
+  if (!input) { toast('Please enter JSON first', 'error'); return; }
+  $('errorMsg').style.display = 'none';
+  try {
+    const parsed = JSON.parse(input);
+    const schema = generateSchema(parsed);
+    $('schemaOutput').textContent = JSON.stringify(schema, null, 2);
+    $('outputCard').style.display = 'block';
+
+    const treeHtml = renderSchemaTree(schema, '', 0);
+    $('treeContent').innerHTML = treeHtml;
+
+    const depth = calcDepth(schema), pc = countProps(schema);
+    $('stats').textContent = 'Schema depth: ' + depth + ' levels | Properties/types: ' + pc +
+      ' | Root type: ' + schema.type +
+      (schema.properties ? ' | ' + Object.keys(schema.properties).length + ' root keys' : '');
+    toast('Schema generated successfully');
+  } catch (e) {
+    $('errorMsg').textContent = 'JSON Error: ' + e.message;
+    $('errorMsg').style.display = 'block';
+    toast('Invalid JSON: ' + e.message, 'error');
+  }
+}
+
+function renderSchemaTree(schema, path, depth) {
+  if (!schema || typeof schema !== 'object') return '';
+  if (depth > 6) return '<span class="null">...</span>\n';
+
+  if (schema.type === 'object' && schema.properties) {
+    let html = '<span class="bracket">{</span>\n';
+    const keys = Object.keys(schema.properties);
+    keys.forEach((k, i) => {
+      const prop = schema.properties[k];
+      const comma = i < keys.length - 1 ? ',' : '';
+      const req = schema.required && schema.required.includes(k);
+      html += '  '.repeat(depth + 1) + '<span class="key">"' + esc(k) + '"</span>: ';
+      html += renderSchemaTree(prop, path + '/' + k, depth + 1) + comma;
+      if (req) html += ' <span class="null" title="required">*</span>';
+      html += '\n';
+    });
+    html += '  '.repeat(depth) + '<span class="bracket">}</span>';
+    return html;
+  }
+
+  if (schema.type === 'array') {
+    const items = schema.items || {};
+    if (items.type === 'object' || items.type === 'array') {
+      return '<span class="bracket">[</span>\n' + '  '.repeat(depth + 1) + renderSchemaTree(items, path + '/items', depth + 1) + '\n' + '  '.repeat(depth) + '<span class="bracket">]</span>';
+    }
+    return '<span class="bracket">[</span><span class="str">' + esc(items.type || 'any') + '</span><span class="bracket">]</span>';
+  }
+
+  if (schema.type === 'string') {
+    let label = '"' + (schema.format || 'string') + '"';
+    return '<span class="str">' + label + '</span>';
+  }
+  if (schema.type === 'integer') return '<span class="num">integer</span>';
+  if (schema.type === 'number') return '<span class="num">number</span>';
+  if (schema.type === 'boolean') return '<span class="bool">boolean</span>';
+  if (schema.type === 'null') return '<span class="null">null</span>';
+  if (schema.anyOf) return schema.anyOf.map(s => renderSchemaTree(s, path, depth)).join(' | ');
+  return '<span class="null">?</span>';
+}
+
+function calcDepth(obj, d) {
+  if (!obj || typeof obj !== 'object') return d || 0;
+  d = d || 0; let max = d;
+  if (obj.properties) Object.values(obj.properties).forEach(v => { if (v && typeof v === 'object') max = Math.max(max, calcDepth(v, d + 1)); });
+  if (obj.items) max = Math.max(max, calcDepth(obj.items, d + 1));
+  if (obj.anyOf) obj.anyOf.forEach(s => max = Math.max(max, calcDepth(s, d + 1)));
+  return max;
+}
+
+function countProps(obj) {
+  let c = 1;
+  if (!obj || typeof obj !== 'object') return 1;
+  if (obj.properties) Object.entries(obj.properties).forEach(([, v]) => c += countProps(v));
+  if (obj.items) c += countProps(obj.items);
+  if (obj.anyOf) obj.anyOf.forEach(s => c += countProps(s));
+  return c;
+}
+
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function copySchema() {
+  const txt = $('schemaOutput').textContent;
+  if (txt) copyText(txt);
+}
+
+function loadSelectedExample() {
+  const key = $('exampleSelect').value;
+  $('input').value = EXM[key] || EXM.users;
+  generate();
+}
+
+// Auto-load
+$('input').value = EXM.users;
+window.addEventListener('DOMContentLoaded', () => setTimeout(generate, 100));
+</script>
+</body>
+</html>

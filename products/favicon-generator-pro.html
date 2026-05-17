@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free favicon generator — generate favicons in all sizes from text, emoji, or uploaded image with preview and ZIP download.">
+<title>Favicon Generator Pro — Multi-Size Favicon & Web Manifest Generator</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236; --border: #1e3a5f;
+  --text: #e2e8f0; --text2: #94a3b8; --accent: #06b6d4;
+  --accent-dim: rgba(6, 182, 212, 0.12); --accent-light: #22d3ee;
+  --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px; --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:900px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:32px 20px 20px}
+header h1{font-size:26px;font-weight:700;color:var(--accent);margin-bottom:6px}
+header p{color:var(--text2);font-size:15px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h3{font-size:12px;color:var(--text2);margin-bottom:10px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.field-row{margin-bottom:8px}
+.field-row label{display:block;font-size:10px;color:var(--text2);margin-bottom:2px;text-transform:uppercase;letter-spacing:.5px}
+.field-row input,.field-row select{width:100%;padding:8px 12px;background:var(--bg);border:2px solid var(--border);border-radius:6px;color:var(--text);font-size:12px;font-family:var(--font);outline:none}
+.field-row input:focus,.field-row select:focus{border-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.source-tabs{display:flex;gap:6px;margin-bottom:12px}
+.source-tab{padding:6px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg);color:var(--text2);cursor:pointer;font-size:12px;font-family:var(--font);transition:all .15s}
+.source-tab:hover,.source-tab.active{border-color:var(--accent);color:var(--text);background:var(--accent-dim)}
+.preview-row{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+.preview-card{text-align:center;padding:8px;background:var(--bg);border-radius:var(--radius-sm)}
+.preview-card canvas{border:1px solid var(--border);border-radius:2px}
+.preview-card .sz{font-size:9px;color:var(--text2);margin-top:4px}
+.tab-sim{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--bg);border-radius:var(--radius-sm);margin-bottom:8px}
+.tab-sim .tab-favicon{width:16px;height:16px;border-radius:2px}
+.tab-sim .tab-title{font-size:12px;color:var(--text)}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:24px;color:var(--text2);font-size:13px;border-top:1px solid var(--border);margin-top:32px}
+@media(max-width:600px){.grid-2,.grid-3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Favicon Generator Pro</h1>
+  <p>Generate favicons in all required sizes from text, emoji, or image — preview, download ZIP, web manifest</p>
+</header>
+<div class="container">
+  <div class="card">
+    <h3>Source</h3>
+    <div class="source-tabs">
+      <button class="source-tab active" data-src="text">Text / Emoji</button>
+      <button class="source-tab" data-src="image">Upload Image</button>
+    </div>
+    <div id="textSource">
+      <div class="grid-2">
+        <div class="field-row"><label>Text or Emoji</label><input type="text" id="favText" value="🚀" placeholder="A or 🚀" maxlength="4"></div>
+        <div class="field-row"><label>Font</label><select id="favFont"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="monospace" selected>Monospace</option></select></div>
+        <div class="field-row"><label>Background Color</label><input type="color" id="favBg" value="#8b5cf6"></div>
+        <div class="field-row"><label>Text Color</label><input type="color" id="favFg" value="#ffffff"></div>
+      </div>
+    </div>
+    <div id="imageSource" style="display:none">
+      <div class="field-row"><label>Upload Image</label><input type="file" id="imageUpload" accept="image/*"></div>
+      <div class="field-row"><label>Background Color (for padding)</label><input type="color" id="imgBg" value="#ffffff"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Favicon Sizes</h3>
+    <div class="grid-3">
+      <div class="field-row"><label>16×16 (standard)</label><input type="checkbox" checked disabled></div>
+      <div class="field-row"><label>32×32</label><input type="checkbox" checked disabled></div>
+      <div class="field-row"><label>48×48</label><input type="checkbox" checked disabled></div>
+      <div class="field-row"><label>64×64</label><input type="checkbox" id="inc64" checked></div>
+      <div class="field-row"><label>128×128</label><input type="checkbox" id="inc128" checked></div>
+      <div class="field-row"><label>256×256</label><input type="checkbox" id="inc256"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Preview</h3>
+    <div class="tab-sim">
+      <canvas class="tab-favicon" id="tabSimIcon" width="16" height="16"></canvas>
+      <span class="tab-title">Your Website — Browser Tab Preview</span>
+    </div>
+    <div class="preview-row" id="previewRow"></div>
+  </div>
+
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn btn-primary" id="generateBtn">Generate All</button>
+    <button class="btn btn-outline" id="downloadZipBtn">Download All (ZIP)</button>
+    <button class="btn btn-outline btn-sm" id="downloadIcoBtn">Download .ico</button>
+    <button class="btn btn-outline btn-sm" id="copyManifestBtn">Copy Web Manifest</button>
+    <button class="btn btn-outline btn-sm" id="copyHtmlBtn">Copy HTML Tags</button>
+  </div>
+</div>
+<footer>Favicon Generator Pro &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+function toast(msg, type = 'success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--surface)';
+  t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2000);
+}
+
+let generatedBlobs = {};
+let imageSourceData = null;
+let sourceType = 'text';
+
+$('sourceTabs').querySelectorAll('.source-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    $('sourceTabs').querySelectorAll('.source-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    sourceType = tab.dataset.src;
+    $('textSource').style.display = sourceType === 'text' ? 'block' : 'none';
+    $('imageSource').style.display = sourceType === 'image' ? 'block' : 'none';
+  });
+});
+
+$('imageUpload').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => { imageSourceData = img; };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+function drawFavicon(size, bg, fg, text, font, sourceImg) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size; canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, size, size);
+
+  if (sourceImg && sourceType === 'image') {
+    const scale = Math.min(size / sourceImg.width, size / sourceImg.height);
+    const sw = sourceImg.width * scale, sh = sourceImg.height * scale;
+    ctx.drawImage(sourceImg, (size-sw)/2, (size-sh)/2, sw, sh);
+  } else {
+    ctx.fillStyle = fg;
+    ctx.font = `bold ${Math.floor(size*0.6)}px ${font}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, size/2, size/2);
+  }
+
+  return canvas;
+}
+
+function drawTabSim() {
+  const canvas = $('tabSimIcon');
+  const ctx = canvas.getContext('2d');
+  const bg = $('favBg').value;
+  const fg = $('favFg').value;
+  ctx.fillStyle = bg; ctx.fillRect(0,0,16,16);
+  ctx.fillStyle = fg; ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText($('favText').value || 'A', 8, 8);
+}
+
+function generateAll() {
+  const bg = $('favBg').value;
+  const fg = $('favFg').value;
+  const text = $('favText').value || 'A';
+  const font = $('favFont').value;
+  const sizes = [16, 32, 48];
+  if ($('inc64').checked) sizes.push(64);
+  if ($('inc128').checked) sizes.push(128);
+  if ($('inc256').checked) sizes.push(256);
+  sizes.push(180); // apple touch
+
+  generatedBlobs = {};
+  $('previewRow').innerHTML = '';
+
+  sizes.forEach(size => {
+    const canvas = drawFavicon(size, bg, fg, text, font, imageSourceData);
+    canvas.toBlob(blob => { generatedBlobs[size] = blob; });
+
+    const previewCanvas = document.createElement('canvas');
+    previewCanvas.width = size; previewCanvas.height = size;
+    previewCanvas.getContext('2d').drawImage(canvas, 0, 0);
+    const displaySize = Math.min(size, 64);
+    previewCanvas.style.width = displaySize + 'px';
+    previewCanvas.style.height = displaySize + 'px';
+
+    const card = document.createElement('div');
+    card.className = 'preview-card';
+    card.appendChild(previewCanvas);
+    const lbl = document.createElement('div');
+    lbl.className = 'sz'; lbl.textContent = size + '×' + size;
+    card.appendChild(lbl);
+    $('previewRow').appendChild(card);
+  });
+
+  drawTabSim();
+  toast('Generated ' + sizes.length + ' sizes');
+}
+
+$('generateBtn').addEventListener('click', generateAll);
+$('favText').addEventListener('input', drawTabSim);
+$('favBg').addEventListener('input', drawTabSim);
+$('favFg').addEventListener('input', drawTabSim);
+
+$('downloadZipBtn').addEventListener('click', () => {
+  const keys = Object.keys(generatedBlobs);
+  if (!keys.length) { toast('Generate first', 'error'); return; }
+  // Download individually since JSZip isn't loaded
+  keys.forEach(size => {
+    const blob = generatedBlobs[size];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `favicon-${size}x${size}.png`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 100);
+  });
+  toast('Downloading ' + keys.length + ' files...');
+});
+
+$('downloadIcoBtn').addEventListener('click', () => {
+  if (!generatedBlobs[16]) { toast('Generate first', 'error'); return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(generatedBlobs[32] || generatedBlobs[16]);
+  a.download = 'favicon.ico';
+  a.click(); URL.revokeObjectURL(a.href);
+  toast('ICO downloaded (PNG format)');
+});
+
+$('copyManifestBtn').addEventListener('click', () => {
+  const name = prompt('Site name:', 'My Site');
+  const manifest = JSON.stringify({
+    name, short_name: name,
+    icons: [{src:'/favicon-192.png',sizes:'192x192',type:'image/png'},{src:'/favicon-512.png',sizes:'512x512',type:'image/png'}],
+    theme_color: $('favBg').value,
+    background_color: $('favBg').value,
+    display: 'standalone'
+  }, null, 2);
+  navigator.clipboard.writeText(manifest).then(() => toast('Manifest copied!'));
+});
+
+$('copyHtmlBtn').addEventListener('click', () => {
+  const html = `<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">`;
+  navigator.clipboard.writeText(html).then(() => toast('HTML tags copied!'));
+});
+
+generateAll();
+</script>
+</body>
+</html>

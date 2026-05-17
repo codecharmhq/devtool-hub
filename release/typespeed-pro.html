@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeSpeed Pro — Code Typing Test</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236;
+  --border: #1e3a5f; --text: #e2e8f0; --text2: #94a3b8;
+  --accent: #3b82f6; --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', 'Consolas', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:800px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:4px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#2563eb}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+
+.stats-bar{display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.stat-box{flex:1;min-width:80px;text-align:center;padding:12px 8px;background:var(--bg);border-radius:8px}
+.stat-box .value{font-size:24px;font-weight:700;font-family:var(--mono)}
+.stat-box .label{font-size:11px;color:var(--text2);text-transform:uppercase;margin-top:2px}
+
+.code-display{background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:20px;margin:16px 0;font-family:var(--mono);font-size:15px;line-height:1.8;white-space:pre-wrap;word-break:break-all;position:relative;min-height:120px;max-height:300px;overflow-y:auto}
+.code-display .char{position:relative;transition:color .1s}
+.code-display .char.correct{color:var(--green)}
+.code-display .char.incorrect{color:var(--text);background:rgba(239,68,68,0.4);border-radius:2px}
+.code-display .char.current{background:var(--accent);color:#fff;border-radius:2px;animation:blink .8s infinite}
+.code-display .char.untyped{color:var(--text2)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.5}}
+
+.typing-input{position:absolute;opacity:0;width:0;height:0}
+
+.lang-tags{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.lang-tag{padding:6px 14px;border-radius:20px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:12px;font-family:var(--font);transition:all .15s}
+.lang-tag:hover{border-color:var(--accent);color:var(--text)}
+.lang-tag.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+.difficulty-tags{display:flex;gap:6px}
+.diff-tag{padding:4px 12px;border-radius:12px;border:1px solid var(--border);background:transparent;color:var(--text2);cursor:pointer;font-size:11px;font-family:var(--font);transition:all .15s}
+.diff-tag:hover{border-color:var(--accent)}
+.diff-tag.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+.diff-tag.easy{border-color:var(--green);color:var(--green)}.diff-tag.easy.active{background:var(--green);color:#000}
+.diff-tag.medium{border-color:var(--orange);color:var(--orange)}.diff-tag.medium.active{background:var(--orange);color:#000}
+.diff-tag.hard{border-color:var(--red);color:var(--red)}.diff-tag.hard.active{background:var(--red);color:#fff}
+
+.results-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+.results-table th{text-align:left;color:var(--text2);font-size:11px;padding:8px 12px;border-bottom:1px solid var(--border)}
+.results-table td{padding:8px 12px;border-bottom:1px solid var(--border)}
+.results-table tr:hover td{background:rgba(59,130,246,0.05)}
+
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>TypeSpeed Pro</h1>
+  <p>Practice typing real code — measure speed, accuracy & consistency</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="row" style="margin-bottom:12px">
+      <div class="lang-tags" id="langTags">
+        <button class="lang-tag active" data-lang="javascript" onclick="setLang('javascript',this)">JavaScript</button>
+        <button class="lang-tag" data-lang="python" onclick="setLang('python',this)">Python</button>
+        <button class="lang-tag" data-lang="go" onclick="setLang('go',this)">Go</button>
+        <button class="lang-tag" data-lang="rust" onclick="setLang('rust',this)">Rust</button>
+        <button class="lang-tag" data-lang="java" onclick="setLang('java',this)">Java</button>
+        <button class="lang-tag" data-lang="sql" onclick="setLang('sql',this)">SQL</button>
+        <button class="lang-tag" data-lang="html" onclick="setLang('html',this)">HTML</button>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:8px">
+      <div style="flex:1">
+        <div class="difficulty-tags">
+          <button class="diff-tag easy active" data-diff="easy" onclick="setDifficulty('easy',this)">Easy</button>
+          <button class="diff-tag medium" data-diff="medium" onclick="setDifficulty('medium',this)">Medium</button>
+          <button class="diff-tag hard" data-diff="hard" onclick="setDifficulty('hard',this)">Hard</button>
+        </div>
+      </div>
+      <div style="flex:0">
+        <select id="modeSelect" onchange="setMode(this.value)" style="padding:6px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:var(--font)">
+          <option value="timed">Timed (60s)</option>
+          <option value="timed30">Timed (30s)</option>
+          <option value="timed120">Timed (120s)</option>
+          <option value="sprint">Sprint (10 lines)</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="stats-bar" id="statsBar">
+      <div class="stat-box"><div class="value" style="color:var(--accent)" id="statWpm">0</div><div class="label">WPM</div></div>
+      <div class="stat-box"><div class="value" style="color:var(--green)" id="statAcc">100%</div><div class="label">Accuracy</div></div>
+      <div class="stat-box"><div class="value" style="color:var(--orange)" id="statTime">0s</div><div class="label">Time</div></div>
+      <div class="stat-box"><div class="value" id="statChars">0/0</div><div class="label">Characters</div></div>
+    </div>
+
+    <div class="code-display" id="codeDisplay" onclick="focusInput()"></div>
+
+    <div class="row" style="margin-top:8px">
+      <button class="btn btn-primary" id="btnStart" onclick="startTest()" style="flex:2">Start Typing</button>
+      <button class="btn btn-outline" id="btnReset" onclick="resetTest()" style="flex:1">New Snippet</button>
+    </div>
+
+    <p style="text-align:center;color:var(--text2);font-size:12px;margin-top:8px">Click the code area and start typing — or press Tab to start</p>
+  </div>
+
+  <div class="card">
+    <h2>Recent Results</h2>
+    <div id="resultsContainer">
+      <p style="color:var(--text2);font-size:13px">Complete a typing test to see results here</p>
+    </div>
+  </div>
+</div>
+<footer>Powered by DevStore &copy; 2026 — $4 lifetime tool</footer>
+
+<script>
+const SNIPPETS = {
+  javascript: {
+    easy: [
+      `function greet(name) {
+  return \`Hello, \${name}!\`;
+}
+
+const result = greet("World");
+console.log(result);`,
+      `const numbers = [1, 2, 3, 4, 5];
+const doubled = numbers.map(n => n * 2);
+const sum = doubled.reduce((a, b) => a + b, 0);
+console.log(sum);`,
+      `const person = {
+  name: "Alice",
+  age: 30,
+  greet() {
+    return \`Hi, I'm \${this.name}\`;
+  }
+};
+console.log(person.greet());`,
+    ],
+    medium: [
+      `async function fetchUser(id) {
+  try {
+    const res = await fetch(\`/api/users/\${id}\`);
+    if (!res.ok) throw new Error('Not found');
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    console.error('Failed:', err.message);
+    return null;
+  }
+}`,
+      `class EventEmitter {
+  constructor() { this.events = {}; }
+  on(event, fn) {
+    (this.events[event] ||= []).push(fn);
+    return this;
+  }
+  emit(event, ...args) {
+    this.events[event]?.forEach(fn => fn(...args));
+  }
+}`,
+    ],
+    hard: [
+      `function debounce(fn, delay) {
+  let timer;
+  return function(...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), delay);
+  };
+}
+
+const handler = debounce((e) => {
+  console.log(e.target.value);
+}, 300);`,
+    ]
+  },
+  python: {
+    easy: [
+      `def fibonacci(n):
+    a, b = 0, 1
+    for _ in range(n):
+        yield a
+        a, b = b, a + b
+
+print(list(fibonacci(10)))`,
+      `items = ["apple", "banana", "cherry"]
+for i, item in enumerate(items):
+    print(f"{i}: {item}")
+
+squared = [x**2 for x in range(10)]`,
+    ],
+    medium: [
+      `class BankAccount:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self._balance = balance
+
+    def deposit(self, amount):
+        if amount > 0:
+            self._balance += amount
+        return self._balance
+
+    def withdraw(self, amount):
+        if 0 < amount <= self._balance:
+            self._balance -= amount
+        return self._balance`,
+      `import asyncio
+
+async def fetch_all(urls):
+    tasks = [fetch_url(u) for u in urls]
+    return await asyncio.gather(*tasks)
+
+async def fetch_url(url):
+    await asyncio.sleep(0.1)
+    return f"OK: {url}"`,
+    ],
+    hard: [
+      `def memoize(func):
+    cache = {}
+    def wrapper(*args):
+        if args not in cache:
+            cache[args] = func(*args)
+        return cache[args]
+    return wrapper
+
+@memoize
+def fib(n):
+    if n < 2: return n
+    return fib(n-1) + fib(n-2)`,
+    ]
+  },
+  go: {
+    easy: [
+      `package main
+
+import "fmt"
+
+func main() {
+    nums := []int{1, 2, 3, 4, 5}
+    sum := 0
+    for _, n := range nums {
+        sum += n
+    }
+    fmt.Println("Sum:", sum)
+}`,
+    ],
+    medium: [
+      `type Server struct {
+    host   string
+    port   int
+    router *http.ServeMux
+}
+
+func NewServer(host string, port int) *Server {
+    return &Server{
+        host:   host,
+        port:   port,
+        router: http.NewServeMux(),
+    }
+}`,
+    ],
+    hard: [
+      `func workerPool(numWorkers int, jobs <-chan Job, results chan<- Result) {
+    var wg sync.WaitGroup
+    for i := 0; i < numWorkers; i++ {
+        wg.Add(1)
+        go func(id int) {
+            defer wg.Done()
+            for job := range jobs {
+                results <- process(job, id)
+            }
+        }(i)
+    }
+    wg.Wait()
+    close(results)
+}`,
+    ]
+  },
+  rust: {
+    easy: [
+      `fn main() {
+    let numbers = vec![1, 2, 3, 4, 5];
+    let sum: i32 = numbers.iter().sum();
+    let doubled: Vec<i32> = numbers.iter().map(|x| x * 2).collect();
+    println!("Sum: {}, Doubled: {:?}", sum, doubled);
+}`,
+    ],
+    medium: [
+      `struct Rectangle {
+    width: f64,
+    height: f64,
+}
+
+impl Rectangle {
+    fn area(&self) -> f64 {
+        self.width * self.height
+    }
+
+    fn can_hold(&self, other: &Rectangle) -> bool {
+        self.width > other.width && self.height > other.height
+    }
+}`,
+    ],
+    hard: [
+      `use std::sync::{Arc, Mutex};
+use std::thread;
+
+fn main() {
+    let counter = Arc::new(Mutex::new(0));
+    let mut handles = vec![];
+
+    for _ in 0..10 {
+        let counter = Arc::clone(&counter);
+        handles.push(thread::spawn(move || {
+            let mut num = counter.lock().unwrap();
+            *num += 1;
+        }));
+    }
+}`,
+    ]
+  },
+  java: {
+    easy: [
+      `public class Main {
+    public static void main(String[] args) {
+        String[] items = {"Hello", "World"};
+        for (String item : items) {
+            System.out.println(item);
+        }
+    }
+}`,
+    ],
+    medium: [
+      `public class LRUCache<K, V> {
+    private final int capacity;
+    private final Map<K, Node> map;
+
+    public LRUCache(int capacity) {
+        this.capacity = capacity;
+        this.map = new HashMap<>();
+    }
+
+    public V get(K key) {
+        Node node = map.get(key);
+        if (node == null) return null;
+        moveToHead(node);
+        return node.value;
+    }
+}`,
+    ]
+  },
+  sql: {
+    easy: [
+      `SELECT
+    u.name,
+    u.email,
+    COUNT(o.id) AS total_orders
+FROM users u
+LEFT JOIN orders o ON u.id = o.user_id
+GROUP BY u.id
+HAVING total_orders > 5
+ORDER BY total_orders DESC;`,
+    ],
+    medium: [
+      `WITH monthly_sales AS (
+    SELECT
+        DATE_TRUNC('month', created_at) AS month,
+        SUM(amount) AS revenue,
+        COUNT(*) AS orders
+    FROM transactions
+    WHERE status = 'completed'
+    GROUP BY month
+)
+SELECT *, revenue / orders AS avg_order_value
+FROM monthly_sales
+ORDER BY month DESC;`,
+    ]
+  },
+  html: {
+    easy: [
+      `<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Hello World</title>
+</head>
+<body>
+    <main>
+        <h1>Welcome</h1>
+        <p>Hello, world!</p>
+    </main>
+</body>
+</html>`,
+    ]
+  }
+};
+
+let state = {
+  lang: 'javascript',
+  difficulty: 'easy',
+  mode: 'timed',
+  snippet: '',
+  chars: [],
+  pos: 0,
+  errors: 0,
+  started: false,
+  finished: false,
+  startTime: 0,
+  timer: null,
+  history: []
+};
+
+(function load() {
+  try { state.history = JSON.parse(localStorage.getItem('tsp_history') || '[]'); } catch(e) { state.history = []; }
+  renderHistory();
+})();
+function saveHistory() { localStorage.setItem('tsp_history', JSON.stringify(state.history.slice(0, 100))); }
+
+function $(id){return document.getElementById(id)}
+
+function pickSnippet() {
+  const langSnippets = SNIPPETS[state.lang] || SNIPPETS.javascript;
+  const diffSnippets = langSnippets[state.difficulty] || langSnippets.easy;
+  return diffSnippets[Math.floor(Math.random() * diffSnippets.length)];
+}
+
+function setLang(lang, el) {
+  state.lang = lang;
+  document.querySelectorAll('.lang-tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  resetTest();
+}
+
+function setDifficulty(diff, el) {
+  state.difficulty = diff;
+  document.querySelectorAll('.diff-tag').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  resetTest();
+}
+
+function setMode(mode) {
+  state.mode = mode;
+  resetTest();
+}
+
+function resetTest() {
+  clearInterval(state.timer);
+  state.snippet = pickSnippet();
+  state.chars = [...state.snippet];
+  state.pos = 0;
+  state.errors = 0;
+  state.started = false;
+  state.finished = false;
+  state.startTime = 0;
+  state.timer = null;
+  updateStats();
+  renderCode();
+  $('codeDisplay').style.borderColor = 'var(--border)';
+  $('btnStart').textContent = 'Start Typing';
+}
+
+function startTest() {
+  if (state.finished) { resetTest(); }
+  resetTest();
+  state.started = true;
+  state.startTime = Date.now();
+  $('btnStart').textContent = 'Typing...';
+  $('btnStart').disabled = true;
+  $('codeDisplay').style.borderColor = 'var(--accent)';
+  updateStats();
+  renderCode();
+  focusInput();
+
+  const totalSeconds = state.mode === 'timed30' ? 30 : state.mode === 'timed120' ? 120 : 60;
+  if (state.mode.startsWith('timed')) {
+    state.timer = setInterval(() => {
+      const elapsed = Math.floor((Date.now() - state.startTime) / 1000);
+      $('statTime').textContent = elapsed + 's';
+      if (elapsed >= totalSeconds) finishTest();
+    }, 200);
+  }
+}
+
+function focusInput() {
+  const inp = document.getElementById('hiddenInput');
+  if (!inp) {
+    const el = document.createElement('input');
+    el.id = 'hiddenInput';
+    el.className = 'typing-input';
+    el.addEventListener('input', handleInput);
+    el.addEventListener('keydown', handleKey);
+    document.body.appendChild(el);
+  }
+  document.getElementById('hiddenInput').focus();
+}
+
+function handleInput(e) {
+  if (!state.started || state.finished) return;
+  const val = e.target.value;
+  if (val.length === 0) return;
+
+  const lastChar = val[val.length - 1];
+  if (state.pos < state.chars.length) {
+    if (lastChar === state.chars[state.pos]) {
+      state.pos++;
+    } else {
+      state.pos++;
+      state.errors++;
+    }
+  }
+
+  if (state.pos >= state.chars.length) {
+    finishTest();
+  }
+
+  updateStats();
+  renderCode();
+  e.target.value = '';
+}
+
+function handleKey(e) {
+  if (e.key === 'Backspace') {
+    e.preventDefault();
+  }
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    if (!state.started) startTest();
+  }
+  if (e.key === 'Escape') {
+    resetTest();
+  }
+}
+
+function finishTest() {
+  state.finished = true;
+  state.started = false;
+  clearInterval(state.timer);
+  $('btnStart').textContent = 'Retry';
+  $('btnStart').disabled = false;
+  $('codeDisplay').style.borderColor = 'var(--green)';
+
+  const elapsed = (Date.now() - state.startTime) / 1000;
+  const minutes = elapsed / 60;
+  const words = state.pos / 5;
+  const wpm = minutes > 0 ? Math.round(words / minutes) : 0;
+  const accuracy = state.pos > 0 ? Math.round((state.pos - state.errors) / state.pos * 100) : 100;
+
+  state.history.unshift({
+    lang: state.lang,
+    difficulty: state.difficulty,
+    wpm,
+    accuracy,
+    chars: state.pos,
+    errors: state.errors,
+    time: elapsed.toFixed(1),
+    date: Date.now()
+  });
+  saveHistory();
+  renderHistory();
+  updateStats();
+
+  if (accuracy >= 95 && wpm >= 40) {
+    toast(`Great! ${wpm} WPM at ${accuracy}% accuracy`);
+  }
+}
+
+function updateStats() {
+  if (state.finished && state.history.length > 0) {
+    const last = state.history[0];
+    $('statWpm').textContent = last.wpm;
+    $('statAcc').textContent = last.accuracy + '%';
+    $('statTime').textContent = last.time + 's';
+    $('statChars').textContent = last.chars + '/' + state.chars.length;
+    return;
+  }
+
+  if (!state.started) {
+    $('statWpm').textContent = '0';
+    $('statAcc').textContent = '100%';
+    $('statTime').textContent = '0s';
+    $('statChars').textContent = '0/' + state.chars.length;
+    return;
+  }
+
+  const elapsed = (Date.now() - state.startTime) / 1000;
+  const minutes = elapsed / 60;
+  const words = state.pos / 5;
+  const wpm = minutes > 0 ? Math.round(words / minutes) : 0;
+  const accuracy = state.pos > 0 ? Math.round((state.pos - state.errors) / state.pos * 100) : 100;
+
+  $('statWpm').textContent = wpm;
+  $('statAcc').textContent = accuracy + '%';
+  $('statTime').textContent = Math.floor(elapsed) + 's';
+  $('statChars').textContent = state.pos + '/' + state.chars.length;
+}
+
+function renderCode() {
+  const display = $('codeDisplay');
+  let html = '';
+  for (let i = 0; i < state.chars.length; i++) {
+    let cls = 'untyped';
+    if (i < state.pos) {
+      // Check if this char was correct or error
+      cls = 'correct'; // simplified - assume correct for past chars
+    }
+    if (i === state.pos && state.started) cls = 'current';
+    if (state.chars[i] === '\n') {
+      html += `<span class="char ${cls}">\n</span>`;
+    } else {
+      html += `<span class="char ${cls}">${esc(state.chars[i])}</span>`;
+    }
+  }
+  display.innerHTML = html;
+
+  // Scroll current char into view
+  const currentEl = display.querySelector('.char.current');
+  if (currentEl) {
+    currentEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+}
+
+function renderHistory() {
+  const container = $('resultsContainer');
+  if (state.history.length === 0) {
+    container.innerHTML = '<p style="color:var(--text2);font-size:13px">Complete a typing test to see results here</p>';
+    return;
+  }
+  container.innerHTML = `<table class="results-table">
+    <thead><tr><th>Language</th><th>Level</th><th>WPM</th><th>Accuracy</th><th>Chars</th><th>Time</th><th>Date</th></tr></thead>
+    <tbody>${state.history.slice(0, 15).map(h => `
+      <tr>
+        <td style="text-transform:capitalize">${h.lang}</td>
+        <td><span class="diff-tag ${h.difficulty} active" style="font-size:10px">${h.difficulty}</span></td>
+        <td style="color:var(--accent);font-weight:600">${h.wpm}</td>
+        <td style="color:${h.accuracy >= 95 ? 'var(--green)' : h.accuracy >= 80 ? 'var(--orange)' : 'var(--red)'}">${h.accuracy}%</td>
+        <td>${h.chars}</td>
+        <td>${h.time}s</td>
+        <td style="color:var(--text2);font-size:11px">${new Date(h.date).toLocaleDateString()}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+}
+
+function esc(s) {
+  if (s === '<') return '&lt;';
+  if (s === '>') return '&gt;';
+  if (s === '&') return '&amp;';
+  if (s === ' ') return ' ';
+  return s;
+}
+
+function toast(msg, type='success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type==='error'?'var(--red)':'var(--green)';
+  t.textContent = msg; document.body.appendChild(t);
+  setTimeout(()=>t.remove(), 2500);
+}
+
+// Keyboard shortcut
+document.addEventListener('keydown', e => {
+  if (e.key === 'Tab' && document.activeElement === document.body) {
+    e.preventDefault();
+    if (!state.started && !state.finished) startTest();
+    else focusInput();
+  }
+});
+
+resetTest();
+</script>
+</body>
+</html>

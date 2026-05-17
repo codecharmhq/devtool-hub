@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVGSpark — SVG Code Editor & Optimizer</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --mono: 'Cascadia Code','Fira Code','Consolas',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:960px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:6px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px;color:var(--text2)}
+textarea,input[type="text"],input[type="number"],select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--mono);outline:none}
+textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:200px;resize:vertical;tab-size:2}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-success{background:var(--green);color:#fff}
+.btn-success:hover{background:#16a34a}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.output-area{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:14px;font-family:var(--mono);font-size:13px;white-space:pre-wrap;word-break:break-all;position:relative;max-height:300px;overflow:auto}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+label{display:block;font-size:13px;color:var(--text2);margin-bottom:4px;margin-top:10px}
+label:first-child{margin-top:0}
+.editor-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.editor-grid{grid-template-columns:1fr}}
+.preview-panel{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:20px;display:flex;align-items:center;justify-content:center;min-height:250px}
+.preview-panel svg{max-width:100%;max-height:220px}
+.preview-error{color:var(--red);font-size:13px;text-align:center}
+.stats{font-size:13px;color:var(--text2);margin-top:8px;display:flex;gap:16px;flex-wrap:wrap}
+.stats span{background:var(--surface);padding:4px 12px;border-radius:6px}
+.stats .stat-val{color:var(--accent);font-weight:600}
+.copy-btn{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:11px;z-index:2}
+.copy-btn:hover{color:var(--text);border-color:var(--accent)}
+.related-tools{max-width:900px;margin:40px auto 0;padding:0 20px}.related-tools h2{font-size:18px;margin-bottom:16px;color:var(--text)}.related-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}.related-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;text-decoration:none;color:var(--text);transition:all .15s;display:flex;flex-direction:column;gap:6px}.related-card:hover{border-color:var(--accent);transform:translateY(-2px)}.related-icon{font-size:24px}.related-name{font-weight:600;font-size:14px}.related-desc{font-size:12px;color:var(--text2)}@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>SVGSpark</h1>
+  <p>Edit, optimize, format, and export SVG code — entirely in your browser</p>
+</header>
+<div class="container" id="app">
+  <div class="card">
+    <h2>Controls</h2>
+    <div class="row">
+      <button class="btn btn-outline btn-sm" id="loadExample">Load Example</button>
+      <button class="btn btn-primary" id="optimizeBtn">Optimize</button>
+      <button class="btn btn-outline" id="formatBtn">Format</button>
+      <button class="btn btn-outline" id="copyCodeBtn">Copy Code</button>
+      <button class="btn btn-outline" id="copyOptBtn">Copy Optimized</button>
+      <button class="btn btn-outline" id="downloadBtn">Download SVG</button>
+    </div>
+  </div>
+
+  <div class="editor-grid">
+    <div class="card">
+      <h2>SVG Code</h2>
+      <textarea id="svgInput" placeholder="Paste your SVG code here..." style="min-height:260px">&lt;svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="100" height="100"&gt;&lt;circle cx="12" cy="12" r="10" fill="#3b82f6"/&gt;&lt;path d="M12 6v6l4 2" stroke="#fff" stroke-width="2" fill="none"/&gt;&lt;/svg&gt;</textarea>
+      <div style="margin-top:6px;font-size:12px;color:var(--text2)" id="inputStats">0 characters</div>
+    </div>
+    <div class="card">
+      <h2>Preview</h2>
+      <div class="preview-panel" id="previewPanel">
+        <span style="color:var(--text2);font-size:13px">Enter SVG code to preview</span>
+      </div>
+      <div style="margin-top:6px;font-size:12px;color:var(--text2)" id="previewStatus">Waiting for input</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Optimized Output</h2>
+    <div class="output-area" id="outputArea">
+      <span style="color:var(--text2)">Click "Optimize" to process your SVG</span>
+    </div>
+    <div class="stats" id="stats">
+      <span>Original: <span class="stat-val" id="origSize">0</span> B</span>
+      <span>Optimized: <span class="stat-val" id="optSize">0</span> B</span>
+      <span>Saved: <span class="stat-val" id="savedPct">0</span>%</span>
+      <span>Status: <span class="stat-val" id="validStatus">--</span></span>
+    </div>
+  </div>
+</div>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="gradient-forge.html" class="related-card">
+      <span class="related-icon">🎨</span>
+      <span class="related-name">Gradient Forge</span>
+      <span class="related-desc">Create stunning gradients</span>
+    </a>
+    <a href="shadow-craft.html" class="related-card">
+      <span class="related-icon">🌓</span>
+      <span class="related-name">ShadowCraft</span>
+      <span class="related-desc">CSS shadow generator</span>
+    </a>
+    <a href="color-palette-gen.html" class="related-card">
+      <span class="related-icon">🎨</span>
+      <span class="related-name">Color Palette Gen</span>
+      <span class="related-desc">Generate color palettes</span>
+    </a>
+    <a href="palette-gen.html" class="related-card">
+      <span class="related-icon">🎨</span>
+      <span class="related-name">Palette Gen</span>
+      <span class="related-desc">Design color schemes</span>
+    </a>
+  </div>
+</section>
+
+<footer>SVGSpark &copy; 2026 — $4 lifetime · No subscription</footer>
+<script>
+function $(id){return document.getElementById(id)}
+function toast(msg,type){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}
+function copyText(text){navigator.clipboard.writeText(text).then(()=>toast('Copied!','success')).catch(()=>toast('Copy failed','error'))}
+
+const EXAMPLE_SVGS = [
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="120" height="120">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+  <circle cx="12" cy="12" r="10" fill="url(#grad)"/>
+  <path d="M12 6v6l4 2" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>
+</svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="120" height="120">
+  <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" fill="#ef4444"/>
+</svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="120" height="120">
+  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="#f59e0b"/>
+</svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="120" height="120">
+  <rect x="3" y="3" width="18" height="18" rx="3" fill="#22c55e" opacity="0.2"/>
+  <path d="M9 12l2 2 4-4" stroke="#22c55e" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`
+];
+let exampleIdx = 0;
+
+function init() {
+  $('svgInput').addEventListener('input', onInput);
+  $('loadExample').addEventListener('click', loadExample);
+  $('optimizeBtn').addEventListener('click', optimize);
+  $('formatBtn').addEventListener('click', formatCode);
+  $('copyCodeBtn').addEventListener('click', () => copyText($('svgInput').value));
+  $('copyOptBtn').addEventListener('click', () => {
+    const text = $('outputArea').textContent;
+    if (text && !text.includes('Click')) copyText(text);
+    else toast('No optimized output to copy','error');
+  });
+  $('downloadBtn').addEventListener('click', downloadSVG);
+  renderPreview();
+}
+
+function onInput() {
+  renderPreview();
+}
+
+function renderPreview() {
+  const code = $('svgInput').value;
+  const panel = $('previewPanel');
+  const status = $('previewStatus');
+  $('inputStats').textContent = code.length + ' characters';
+
+  if (!code.trim()) {
+    panel.innerHTML = '<span style="color:var(--text2);font-size:13px">Enter SVG code to preview</span>';
+    status.textContent = 'No SVG code';
+    $('validStatus').textContent = '--';
+    return;
+  }
+
+  panel.innerHTML = code;
+
+  const svgEl = panel.querySelector('svg');
+  if (svgEl) {
+    status.textContent = 'SVG rendered (' + svgEl.children.length + ' elements, viewBox: ' + (svgEl.getAttribute('viewBox') || 'none') + ')';
+    $('validStatus').textContent = 'Valid';
+    $('validStatus').style.color = 'var(--green)';
+  } else {
+    status.textContent = 'No valid SVG found in code';
+    $('validStatus').textContent = 'Invalid';
+    $('validStatus').style.color = 'var(--red)';
+  }
+
+  updateStats();
+}
+
+function loadExample() {
+  $('svgInput').value = EXAMPLE_SVGS[exampleIdx % EXAMPLE_SVGS.length];
+  exampleIdx++;
+  renderPreview();
+  $('outputArea').innerHTML = '<span style="color:var(--text2)">Click "Optimize" to process your SVG</span>';
+  toast('Example ' + exampleIdx + ' loaded','success');
+}
+
+function optimize() {
+  const code = $('svgInput').value;
+  if (!code.trim()) { toast('No SVG code to optimize','error'); return; }
+
+  const origLen = code.length;
+
+  // Check if it has valid SVG
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(code, 'image/svg+xml');
+  const parseError = doc.querySelector('parsererror');
+  if (parseError) {
+    toast('Invalid SVG: ' + parseError.textContent.slice(0,60),'error');
+    return;
+  }
+
+  let optimized = code;
+  // Remove XML declaration
+  optimized = optimized.replace(/<\?xml[^>]*\?>/gi, '');
+  // Remove comments
+  optimized = optimized.replace(/<!--[\s\S]*?-->/g, '');
+  // Remove empty id and class attributes
+  optimized = optimized.replace(/\s+(id|class)=""/g, '');
+  // Remove version/namespace attributes that are redundant
+  optimized = optimized.replace(/\s+xmlns:xlink="[^"]*"/gi, '');
+  optimized = optimized.replace(/\s+version="[^"]*"/gi, '');
+  // Normalize whitespace between tags
+  optimized = optimized.replace(/>\s+</g, '><');
+  // Remove leading/trailing whitespace per line
+  optimized = optimized.replace(/^\s+|\s+$/gm, '');
+  // Collapse multiple spaces
+  optimized = optimized.replace(/ {2,}/g, ' ');
+  // Remove newlines
+  optimized = optimized.replace(/\n+/g, '');
+  // Remove spaces before closing />
+  optimized = optimized.replace(/\s+\/>/g, '/>');
+  // Tidy spaces inside tags
+  optimized = optimized.replace(/\s+/g, ' ').replace(/> </g, '><').trim();
+  // Ensure xmlns
+  if (!optimized.includes('xmlns=')) {
+    optimized = optimized.replace(/<svg(\s|>)/, '<svg xmlns="http://www.w3.org/2000/svg" ');
+  }
+
+  // Update input with optimized version
+  $('svgInput').value = optimized;
+  renderPreview();
+
+  const optLen = optimized.length;
+  const saved = origLen - optLen;
+  const pct = origLen > 0 ? ((saved / origLen) * 100).toFixed(1) : 0;
+
+  // Display optimized output
+  const out = $('outputArea');
+  out.innerHTML = '';
+  const pre = document.createElement('pre');
+  pre.style.cssText = 'margin:0;white-space:pre-wrap;font-family:inherit;font-size:inherit;color:var(--green)';
+  pre.textContent = optimized;
+  out.appendChild(pre);
+
+  const copyBtn = document.createElement('button');
+  copyBtn.className = 'copy-btn';
+  copyBtn.textContent = 'Copy';
+  copyBtn.addEventListener('click', () => copyText(optimized));
+  out.appendChild(copyBtn);
+
+  $('origSize').textContent = origLen;
+  $('optSize').textContent = optLen;
+  $('savedPct').textContent = pct;
+
+  const savedColor = parseFloat(pct) > 30 ? 'var(--green)' : parseFloat(pct) > 10 ? 'var(--orange)' : 'var(--text2)';
+  $('savedPct').style.color = savedColor;
+
+  toast('Optimized! ' + saved + ' bytes saved (' + pct + '%)', 'success');
+}
+
+function formatCode() {
+  let code = $('svgInput').value;
+  if (!code.trim()) { toast('No SVG code to format','error'); return; }
+
+  // Check validity
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(code, 'image/svg+xml');
+  if (doc.querySelector('parsererror')) {
+    toast('Cannot format: invalid SVG','error');
+    return;
+  }
+
+  let indent = 0;
+  const lines = [];
+  const tokens = code.replace(/>\s*</g, '>\n<').split('\n');
+
+  tokens.forEach(t => {
+    const trimmed = t.trim();
+    if (!trimmed) return;
+
+    const isClosing = trimmed.startsWith('</');
+    const isSelfClosing = trimmed.endsWith('/>');
+    const isComment = trimmed.startsWith('<!--');
+
+    if (isClosing) {
+      indent = Math.max(0, indent - 1);
+    }
+    lines.push('  '.repeat(indent) + trimmed);
+    if (!isClosing && !isSelfClosing && !isComment && !trimmed.startsWith('<?xml')) {
+      indent++;
+    }
+  });
+
+  $('svgInput').value = lines.join('\n');
+  renderPreview();
+  toast('SVG formatted with proper indentation','success');
+}
+
+function downloadSVG() {
+  const code = $('svgInput').value;
+  if (!code.trim()) { toast('No SVG code to download','error'); return; }
+
+  const blob = new Blob([code], { type: 'image/svg+xml' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.download = 'icon.svg';
+  link.href = url;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast('Downloaded icon.svg','success');
+}
+
+function updateStats() {
+  const len = $('svgInput').value.length;
+  $('origSize').textContent = len;
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SQL Formatter — Beautify & Minify SQL</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:860px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:6px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px}
+textarea,input[type="text"],input[type="number"],select{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:var(--font);resize:vertical;outline:none}
+textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:100px}
+.output-wrap{background:var(--bg);border:1px solid var(--border);border-radius:8px;min-height:60px;position:relative;overflow:hidden}
+.output-wrap .copy-btn{position:absolute;top:8px;right:8px;padding:4px 10px;border-radius:6px;background:var(--surface);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:11px;z-index:2}
+.output-wrap .copy-btn:hover{color:var(--text);border-color:var(--accent)}
+.line-numbers{float:left;padding:14px 8px 14px 14px;text-align:right;color:var(--border);user-select:none;font-family:'Cascadia Code','Fira Code',monospace;font-size:13px;line-height:1.6;white-space:pre;min-width:40px}
+.code-content{margin-left:0;padding:14px;overflow-x:auto;font-family:'Cascadia Code','Fira Code',monospace;font-size:13px;line-height:1.6;white-space:pre-wrap;word-break:break-all;min-height:50px}
+.code-content .kw{color:#569cd6;font-weight:600}
+.code-content .str{color:#6a9955}
+.code-content .num{color:#dcdcaa;font-weight:500}
+.code-content .cm{color:#6a9955;font-style:italic}
+.code-content .op{color:#d4d4d4}
+.stat-info{font-size:13px;color:var(--text2);margin-top:8px;text-align:right}
+.compact-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.compact-row>*{flex:0;min-width:auto}
+.compact-row select,.compact-row input{padding:6px 10px;font-size:12px;min-width:80px;width:auto}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+</style>
+</head>
+<body>
+<header>
+  <h1>SQL Formatter</h1>
+  <p>Beautify, minify, and syntax-highlight your SQL queries — supports Standard SQL, MySQL, PostgreSQL, SQLite</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <select id="dialect">
+        <option value="standard">Standard SQL</option>
+        <option value="mysql">MySQL</option>
+        <option value="postgres">PostgreSQL</option>
+        <option value="sqlite">SQLite</option>
+      </select>
+    </div>
+    <div class="compact-row" style="margin-bottom:10px;gap:6px">
+      <label style="font-size:12px;color:var(--text2);flex:0;min-width:auto">Indent:</label>
+      <select id="indentSize" style="width:auto;min-width:70px;padding:5px 8px;font-size:12px">
+        <option value="2">2 spaces</option>
+        <option value="4" selected>4 spaces</option>
+        <option value="t">Tab</option>
+      </select>
+      <label style="font-size:12px;color:var(--text2);flex:0;min-width:auto">Case:</label>
+      <select id="keywordCase" style="width:auto;min-width:80px;padding:5px 8px;font-size:12px">
+        <option value="upper">UPPER</option>
+        <option value="lower">lower</option>
+        <option value="title">Title</option>
+      </select>
+      <label style="font-size:12px;color:var(--text2);flex:0;min-width:auto">Example:</label>
+      <select id="exampleSelect" onchange="loadSelectedExample()" style="width:auto;min-width:120px;padding:5px 8px;font-size:12px">
+        <option value="select">SELECT with JOIN</option>
+        <option value="create">CREATE TABLE</option>
+        <option value="insert">INSERT + Subquery</option>
+        <option value="complex">Complex CTE</option>
+      </select>
+    </div>
+    <textarea id="input" placeholder="Paste your SQL here..." style="min-height:170px;font-family:monospace;font-size:13px"></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="btn btn-primary" onclick="doFormat()">Format SQL</button>
+      <button class="btn btn-outline" onclick="doMinify()">Compress</button>
+      <button class="btn btn-outline" onclick="loadSelectedExample()">Load Example</button>
+      <button class="btn btn-outline" onclick="$('input').value='';$('outputCard').style.display='none'" style="flex:0.5">Clear</button>
+    </div>
+  </div>
+  <div class="card" id="outputCard" style="display:none">
+    <h2>Output</h2>
+    <div class="output-wrap">
+      <div class="line-numbers" id="lineNums"></div>
+      <div class="code-content" id="highlighted"></div>
+      <button class="copy-btn" onclick="copyOutput()">Copy</button>
+    </div>
+    <div class="stat-info" id="statInfo"></div>
+  </div>
+</div>
+<footer>Powered by DevStore — $4 lifetime tool</footer>
+<script>
+function $(id){return document.getElementById(id)}
+function toast(msg,type){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}
+function copyText(t){navigator.clipboard.writeText(t).then(()=>toast('Copied!')).catch(()=>toast('Copy failed','error'))}
+
+const DIALECT_KEYWORDS = {
+  standard: ['SELECT','FROM','WHERE','JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','ON','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE','IS','NULL','AS','DISTINCT','ALL','ANY','UNION','INTERSECT','EXCEPT','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','FETCH','FOR','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','CREATE TABLE','ALTER TABLE','DROP TABLE','TRUNCATE','WITH','RECURSIVE','CASE','WHEN','THEN','ELSE','END','ASC','DESC','BY','OF'],
+  mysql: ['SELECT','FROM','WHERE','JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','STRAIGHT_JOIN','ON','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE','IS','NULL','AS','DISTINCT','ALL','ANY','UNION','INTERSECT','EXCEPT','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','CREATE TABLE','ALTER TABLE','DROP TABLE','TRUNCATE','WITH','RECURSIVE','CASE','WHEN','THEN','ELSE','END','ASC','DESC','ENGINE','AUTO_INCREMENT','CHARSET','COLLATE','PRIMARY KEY','FOREIGN KEY','REFERENCES','INDEX','UNIQUE','KEY','CONSTRAINT','SHOW','DESCRIBE','EXPLAIN','USE','DATABASE','INT','VARCHAR','TEXT','BOOLEAN','TINYINT','SMALLINT','MEDIUMINT','BIGINT','FLOAT','DOUBLE','DECIMAL','DATE','DATETIME','TIMESTAMP','YEAR','CHAR','BLOB','ENUM','SET','SERIAL','BIGSERIAL','SIGNED','UNSIGNED','ZEROFILL'],
+  postgres: ['SELECT','FROM','WHERE','JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','LATERAL','ON','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE','ILIKE','SIMILAR TO','IS','NULL','AS','DISTINCT','ALL','ANY','UNION','INTERSECT','EXCEPT','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','FETCH','FOR','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','CREATE TABLE','ALTER TABLE','DROP TABLE','TRUNCATE','WITH','RECURSIVE','CASE','WHEN','THEN','ELSE','END','ASC','DESC','RETURNING','ON CONFLICT','DO NOTHING','DO UPDATE','CASCADE','RESTRICT','PRIMARY KEY','FOREIGN KEY','REFERENCES','INDEX','UNIQUE','CONSTRAINT','SERIAL','BIGSERIAL','INTEGER','BIGINT','SMALLINT','NUMERIC','REAL','DOUBLE PRECISION','MONEY','VARCHAR','CHAR','TEXT','BYTEA','BOOLEAN','DATE','TIME','TIMESTAMP','TIMESTAMPTZ','INTERVAL','JSON','JSONB','UUID','ARRAY','ENUM','VIEW','MATERIALIZED VIEW','TABLESPACE','SCHEMA','PUBLICATION','SUBSCRIPTION'],
+  sqlite: ['SELECT','FROM','WHERE','JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','ON','AND','OR','NOT','IN','EXISTS','BETWEEN','LIKE','GLOB','IS','NULL','AS','DISTINCT','ALL','ANY','UNION','INTERSECT','EXCEPT','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','CREATE TABLE','ALTER TABLE','DROP TABLE','TRUNCATE','WITH','RECURSIVE','CASE','WHEN','THEN','ELSE','END','ASC','DESC','PRIMARY KEY','FOREIGN KEY','REFERENCES','INDEX','UNIQUE','CONSTRAINT','AUTOINCREMENT','INTEGER','TEXT','REAL','BLOB','NUMERIC','BOOLEAN','DATE','DATETIME','VARCHAR','CHAR','CLOB','NONE','EXPLAIN','QUERY PLAN','VIRTUAL TABLE','ATTACH','DETACH','VACUUM','REINDEX','ANALYZE','PRAGMA']
+};
+
+const MAJOR_CLAUSES = ['SELECT','FROM','WHERE','JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','STRAIGHT_JOIN','LATERAL','ON','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','INSERT INTO','VALUES','UPDATE','SET','DELETE FROM','CREATE TABLE','ALTER TABLE','DROP TABLE','TRUNCATE','UNION','INTERSECT','EXCEPT','WITH','RETURNING','ON CONFLICT','FETCH','FOR'];
+
+const EXAMPLES = {
+  select: `SELECT u.id, u.name, u.email, COUNT(o.id) AS order_count, SUM(o.amount) AS total_spent\nFROM users u\nLEFT JOIN orders o ON u.id = o.user_id\nWHERE u.active = 1\n  AND u.created_at > '2024-01-01'\n  AND u.email IS NOT NULL\nGROUP BY u.id, u.name, u.email\nHAVING COUNT(o.id) > 0\nORDER BY total_spent DESC\nLIMIT 20;`,
+  create: `CREATE TABLE inventory (\n  id INTEGER PRIMARY KEY AUTO_INCREMENT,\n  product_name VARCHAR(200) NOT NULL,\n  sku VARCHAR(50) UNIQUE NOT NULL,\n  quantity INT DEFAULT 0,\n  price DECIMAL(10,2) NOT NULL,\n  category_id INT,\n  is_active BOOLEAN DEFAULT TRUE,\n  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,\n  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP\n);`,
+  insert: `INSERT INTO products (name, price, category, stock)\nSELECT name, price * 1.1 AS new_price, 'premium' AS category, 100 AS stock\nFROM legacy_products\nWHERE active = 1\n  AND price > 0\n  AND deleted_at IS NULL;`,
+  complex: `WITH RECURSIVE\nemployee_tree AS (\n  SELECT id, name, manager_id, 1 AS level\n  FROM employees\n  WHERE manager_id IS NULL\n  UNION ALL\n  SELECT e.id, e.name, e.manager_id, et.level + 1\n  FROM employees e\n  JOIN employee_tree et ON e.manager_id = et.id\n),\ndepartment_stats AS (\n  SELECT d.id, d.name,\n    COUNT(e.id) AS headcount,\n    ROUND(AVG(e.salary), 2) AS avg_salary\n  FROM departments d\n  JOIN employees e ON d.id = e.department_id\n  GROUP BY d.id, d.name\n)\nSELECT ds.name AS department,\n  et.level,\n  COUNT(et.id) AS employees_at_level,\n  ds.avg_salary\nFROM employee_tree et\nJOIN department_stats ds ON et.id = ds.id\nGROUP BY ds.name, et.level, ds.avg_salary\nORDER BY ds.name, et.level;`
+};
+
+let indentStr = '    ';
+
+function getIndent() {
+  const v = $('indentSize').value;
+  if (v === 't') return '\t';
+  return ' '.repeat(parseInt(v) || 4);
+}
+
+function applyCase(word) {
+  const c = $('keywordCase').value;
+  if (c === 'lower') return word.toLowerCase();
+  if (c === 'title') return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+  return word.toUpperCase();
+}
+
+function tokenize(sql) {
+  const tokens = [];
+  let i = 0;
+  const s = sql;
+  while (i < s.length) {
+    if (s[i] === "'" || s[i] === '"') {
+      const quote = s[i];
+      let str = quote;
+      i++;
+      while (i < s.length && s[i] !== quote) {
+        if (s[i] === '\\') { str += '\\'; i++; if (i < s.length) { str += s[i]; i++; } }
+        else { str += s[i]; i++; }
+      }
+      if (i < s.length) { str += quote; i++; }
+      tokens.push({ type: 'string', value: str });
+    } else if (s[i] === '-' && s[i+1] === '-') {
+      let cm = '--'; i += 2;
+      while (i < s.length && s[i] !== '\n') { cm += s[i]; i++; }
+      tokens.push({ type: 'comment', value: cm });
+    } else if (s[i] === '/' && s[i+1] === '*') {
+      let cm = '/*'; i += 2;
+      while (i < s.length && !(s[i] === '*' && s[i+1] === '/')) { cm += s[i]; i++; }
+      if (i < s.length) { cm += '*/'; i += 2; }
+      tokens.push({ type: 'comment', value: cm });
+    } else if (s[i] === '(' || s[i] === ')' || s[i] === ',' || s[i] === ';') {
+      tokens.push({ type: 'punct', value: s[i] }); i++;
+    } else if (/\s/.test(s[i])) { i++; }
+    else {
+      let word = '';
+      while (i < s.length && !/\s/.test(s[i]) && s[i] !== '(' && s[i] !== ')' && s[i] !== ',' && s[i] !== ';' && s[i] !== "'" && s[i] !== '"') {
+        word += s[i]; i++;
+      }
+      tokens.push({ type: 'word', value: word });
+    }
+  }
+  return tokens;
+}
+
+function isKeyword(word, dialect) {
+  const kw = DIALECT_KEYWORDS[dialect] || DIALECT_KEYWORDS.standard;
+  return kw.includes(word.toUpperCase());
+}
+
+function isMajorClause(word) {
+  return MAJOR_CLAUSES.includes(word.toUpperCase());
+}
+
+function formatSQL(sql, dialect) {
+  if (!sql.trim()) return { formatted: '', stats: { lines: 0, chars: 0, words: 0, joins: 0, subqueries: 0 } };
+  indentStr = getIndent();
+  const tokens = tokenize(sql);
+  const formatted = [];
+  let indent = 0;
+  let inValues = false;
+  let wordCount = 0;
+  let joinCount = 0;
+  let subqueryCount = 0;
+  let parenDepth = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const tok = tokens[i];
+    if (tok.type === 'comment') {
+      formatted.push('\n' + indentStr.repeat(indent) + tok.value);
+      continue;
+    }
+    if (tok.type === 'punct') {
+      if (tok.value === '(') {
+        parenDepth++;
+        indent++;
+        formatted.push('(');
+        if (tokens[i+1] && tokens[i+1].type !== 'punct' && tokens[i+1].value !== ')') {
+          formatted.push('\n' + indentStr.repeat(indent));
+        }
+      } else if (tok.value === ')') {
+        parenDepth--;
+        indent = Math.max(0, indent - 1);
+        formatted.push('\n' + indentStr.repeat(indent) + ')');
+      } else if (tok.value === ',') {
+        if (inValues) formatted.push(', ');
+        else formatted.push(',\n' + indentStr.repeat(indent));
+      } else if (tok.value === ';') {
+        formatted.push(';');
+      }
+      continue;
+    }
+    if (tok.type === 'string') {
+      formatted.push(tok.value); wordCount++;
+      continue;
+    }
+    if (tok.type === 'word') {
+      const upper = tok.value.toUpperCase();
+      wordCount++;
+
+      if (isMajorClause(upper)) {
+        if (upper === 'SELECT') {
+          if (formatted.length > 0) formatted.push('\n' + indentStr.repeat(indent));
+          formatted.push('SELECT');
+        } else if (['FROM','WHERE','GROUP BY','ORDER BY','HAVING','LIMIT','OFFSET','RETURNING'].includes(upper)) {
+          formatted.push('\n' + indentStr.repeat(indent));
+          formatted.push(applyCase(upper));
+          inValues = false;
+        } else if (['INSERT INTO','DELETE FROM','TRUNCATE','CREATE TABLE','ALTER TABLE','DROP TABLE','WITH'].includes(upper)) {
+          formatted.push('\n' + indentStr.repeat(Math.max(0, indent - 1)) + applyCase(upper));
+          if (upper === 'WITH') subqueryCount++;
+          inValues = false;
+        } else if (upper === 'VALUES') {
+          formatted.push('\n' + indentStr.repeat(indent) + 'VALUES');
+          inValues = true;
+        } else if (upper === 'SET') {
+          formatted.push('\n' + indentStr.repeat(indent) + 'SET');
+          inValues = false;
+        } else if (upper === 'UPDATE') {
+          formatted.push('\n' + indentStr.repeat(indent) + 'UPDATE');
+          inValues = false;
+        } else if (['UNION','INTERSECT','EXCEPT'].includes(upper)) {
+          formatted.push('\n' + indentStr.repeat(Math.max(0, indent - 1)) + applyCase(upper));
+          if (tokens[i+1] && tokens[i+1].type === 'word' && tokens[i+1].value.toUpperCase() === 'ALL') {
+            i++; formatted.push(' ALL');
+          }
+        } else if (['JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','STRAIGHT_JOIN'].includes(upper)) {
+          formatted.push('\n' + indentStr.repeat(indent) + applyCase(upper));
+          joinCount++;
+        } else if (upper === 'LATERAL') {
+          formatted.push('\n' + indentStr.repeat(indent) + 'LATERAL');
+        } else if (upper === 'ON CONFLICT') {
+          formatted.push(' ON CONFLICT');
+        } else if (upper === 'ON') {
+          const prevIsWord = i > 0 && tokens[i-1] && tokens[i-1].type === 'word';
+          if (prevIsWord && !isMajorClause(tokens[i-1].value.toUpperCase())) {
+            formatted.push(' ON');
+          } else {
+            formatted.push('\n' + indentStr.repeat(indent + 1) + 'ON');
+          }
+        } else if (['AND','OR'].includes(upper)) {
+          formatted.push('\n' + indentStr.repeat(indent + 1) + applyCase(upper));
+        } else if (['IN','EXISTS','BETWEEN','LIKE','IS','NOT','NULL','AS','DISTINCT','ALL','ANY'].includes(upper)) {
+          formatted.push(' ' + applyCase(upper));
+        } else if (['ASC','DESC'].includes(upper)) {
+          formatted.push(' ' + applyCase(upper));
+        } else if (upper === 'CASE') {
+          formatted.push('\n' + indentStr.repeat(indent) + 'CASE'); indent++;
+        } else if (['WHEN','ELSE'].includes(upper)) {
+          formatted.push('\n' + indentStr.repeat(indent) + applyCase(upper));
+        } else if (upper === 'THEN') {
+          formatted.push(' THEN');
+        } else if (upper === 'END') {
+          indent = Math.max(0, indent - 1);
+          formatted.push('\n' + indentStr.repeat(indent) + 'END');
+        } else if (upper === 'RECURSIVE') {
+          formatted.push(' RECURSIVE');
+        } else {
+          formatted.push((isKeyword(upper, dialect) ? ' ' + applyCase(upper) : ' ' + tok.value));
+        }
+      } else {
+        formatted.push((isKeyword(upper, dialect) ? ' ' + applyCase(upper) : ' ' + tok.value));
+      }
+    }
+  }
+
+  let result = formatted.join('').trim();
+  const lines = result.split('\n');
+  const joinKeywords = ['JOIN','LEFT JOIN','RIGHT JOIN','INNER JOIN','FULL JOIN','CROSS JOIN','NATURAL JOIN','STRAIGHT_JOIN'];
+  const actualJoins = joinKeywords.filter(k => new RegExp('\\b' + k + '\\b', 'i').test(result)).length;
+  const actualSubqueries = (result.match(/\(\s*SELECT\b/gi) || []).length;
+
+  return {
+    formatted: result,
+    stats: { lines: lines.length, chars: result.length, words: wordCount, joins: actualJoins, subqueries: actualSubqueries }
+  };
+}
+
+function minifySQL(sql) {
+  const tokens = tokenize(sql);
+  const result = [];
+  for (const tok of tokens) {
+    if (tok.type === 'comment') continue;
+    if (tok.type === 'string') result.push(tok.value);
+    else if (tok.type === 'punct') result.push(tok.value);
+    else if (tok.type === 'word') {
+      if (result.length > 0 && !'.,;('.includes(result[result.length-1].slice(-1))) result.push(' ' + tok.value);
+      else result.push(tok.value);
+    }
+  }
+  return result.join('').replace(/\s*([(),;])\s*/g, '$1 ').replace(/\s+/g, ' ').trim();
+}
+
+function highlightSQL(sql) {
+  const tokens = tokenize(sql);
+  let html = '';
+  for (const tok of tokens) {
+    if (tok.type === 'comment') { html += '<span class="cm">' + esc(tok.value) + '</span>'; }
+    else if (tok.type === 'string') { html += '<span class="str">' + esc(tok.value) + '</span>'; }
+    else if (tok.type === 'punct') { html += '<span class="op">' + esc(tok.value) + '</span>'; }
+    else if (tok.type === 'word') {
+      const dialect = $('dialect').value;
+      const kws = DIALECT_KEYWORDS[dialect] || DIALECT_KEYWORDS.standard;
+      if (kws.includes(tok.value.toUpperCase())) html += '<span class="kw">' + esc(applyCase(tok.value)) + '</span>';
+      else if (/^\d+(\.\d+)?$/.test(tok.value)) html += '<span class="num">' + esc(tok.value) + '</span>';
+      else html += esc(tok.value);
+    }
+  }
+  return html;
+}
+
+function esc(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function showOutput(highlightedHtml, stats) {
+  const lines = highlightedHtml.split('\n');
+  const lineNumHtml = lines.map((_, i) => (i + 1).toString().padStart(3) + '\n').join('');
+  $('lineNums').textContent = lineNumHtml;
+  $('highlighted').innerHTML = highlightedHtml;
+  $('outputCard').style.display = 'block';
+  $('statInfo').textContent = stats.lines + ' lines | ' + stats.chars + ' chars | ' + stats.words + ' tokens' +
+    (stats.joins ? ' | ' + stats.joins + ' JOINs' : '') +
+    (stats.subqueries ? ' | ' + stats.subqueries + ' subqueries' : '');
+}
+
+function doFormat() {
+  const sql = $('input').value;
+  if (!sql.trim()) { toast('Please enter SQL first', 'error'); return; }
+  try {
+    const dialect = $('dialect').value;
+    const { formatted, stats } = formatSQL(sql, dialect);
+    const html = highlightSQL(formatted);
+    showOutput(html, stats);
+    toast('SQL formatted successfully');
+  } catch(e) { toast('Format error: ' + e.message, 'error'); }
+}
+
+function doMinify() {
+  const sql = $('input').value;
+  if (!sql.trim()) { toast('Please enter SQL first', 'error'); return; }
+  const min = minifySQL(sql);
+  showOutput(esc(min), { lines: 1, chars: min.length, words: 0, joins: 0, subqueries: 0 });
+  toast('SQL compressed to ' + min.length + ' chars');
+}
+
+function copyOutput() {
+  const txt = $('highlighted').textContent;
+  if (txt) copyText(txt);
+}
+
+function loadSelectedExample() {
+  const key = $('exampleSelect').value;
+  const sql = EXAMPLES[key];
+  if (sql) { $('input').value = sql; doFormat(); }
+}
+
+// Auto-load default example on page load
+$('input').value = EXAMPLES.select;
+window.addEventListener('DOMContentLoaded', () => setTimeout(doFormat, 100));
+</script>
+</body>
+</html>

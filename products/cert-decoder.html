@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cert Decoder — SSL/TLS Certificate Decoder</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:860px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:40px 20px 30px}
+header h1{font-size:28px;font-weight:700;margin-bottom:6px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:12px;color:var(--text)}
+textarea{width:100%;padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:12px;font-family:'Cascadia Code','Fira Code',monospace;resize:vertical;outline:none;min-height:160px}
+textarea:focus{border-color:var(--accent)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.btn-success{background:var(--green);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1;min-width:100px}
+.field-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid rgba(30,58,95,0.4);font-size:13px}
+.field-row:last-child{border-bottom:none}
+.field-label{color:var(--text2);font-weight:600;min-width:120px}
+.field-value{color:var(--text);text-align:right;word-break:break-all;max-width:60%}
+.badge{display:inline-block;padding:3px 12px;border-radius:20px;font-size:12px;font-weight:700;margin-left:8px}
+.badge-valid{background:rgba(34,197,94,0.2);color:var(--green);border:1px solid var(--green)}
+.badge-expired{background:rgba(239,68,68,0.2);color:var(--red);border:1px solid var(--red)}
+.badge-warning{background:rgba(245,158,11,0.2);color:var(--orange);border:1px solid var(--orange)}
+.countdown{font-size:24px;font-weight:700;margin-top:8px}
+.countdown-green{color:var(--green)}
+.countdown-orange{color:var(--orange)}
+.countdown-red{color:var(--red)}
+.validity-header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.tag{cursor:pointer;font-family:'Cascadia Code','Fira Code',monospace;background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:1px 6px;font-size:11px;color:var(--text2);margin:0 2px}
+.tag:hover{color:var(--text);border-color:var(--accent)}
+.ext-item{margin-bottom:6px;font-size:13px}
+.ext-oid{color:var(--text2);font-family:monospace;font-size:11px}
+.fingerprint{font-family:monospace;font-size:12px;color:var(--text);word-break:break-all;background:var(--surface);padding:6px 10px;border-radius:6px;margin-top:4px}
+.fingerprint-label{font-size:12px;color:var(--text2);margin-top:8px}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px}
+.warn{background:rgba(245,158,11,0.15);border:1px solid var(--orange);border-radius:8px;padding:10px 14px;font-size:13px;color:var(--orange);margin-bottom:12px}
+.loading{text-align:center;padding:20px;color:var(--text2);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cert Decoder</h1>
+  <p>Parse and inspect X.509 SSL/TLS certificates — ASN.1 decoder, validity check, fingerprints</p>
+</header>
+<div class="container">
+  <div class="card">
+    <textarea id="pemInput" placeholder="Paste PEM certificate here...&#10;&#10;-----BEGIN CERTIFICATE-----&#10;...&#10;-----END CERTIFICATE-----"></textarea>
+    <div class="row" style="margin-top:12px">
+      <button class="btn btn-primary" onclick="decode()">Decode Certificate</button>
+      <button class="btn btn-outline" onclick="loadExample()">Load Example</button>
+      <button class="btn btn-outline" onclick="$('pemInput').value='';$('result').style.display='none'" style="flex:0.5">Clear</button>
+    </div>
+  </div>
+  <div class="warn" id="errorMsg" style="display:none"></div>
+  <div id="loading" class="loading" style="display:none">Parsing certificate...</div>
+  <div id="result" style="display:none">
+    <div class="card" id="validityCard">
+      <div class="validity-header">
+        <div>
+          <span id="validityBadge"></span>
+          <span id="daysRemaining" style="font-size:14px;color:var(--text2);margin-left:10px"></span>
+        </div>
+        <div id="serialDisplay" style="font-size:12px;color:var(--text2);font-family:monospace"></div>
+      </div>
+      <div class="countdown" id="countdownDisplay"></div>
+    </div>
+    <div class="card">
+      <h2>Subject</h2>
+      <div id="subjectFields"></div>
+    </div>
+    <div class="card">
+      <h2>Issuer</h2>
+      <div id="issuerFields"></div>
+    </div>
+    <div class="card">
+      <h2>Validity Period</h2>
+      <div id="validityFields"></div>
+    </div>
+    <div class="card">
+      <h2>Public Key</h2>
+      <div id="pubkeyFields"></div>
+    </div>
+    <div class="card">
+      <h2>Extensions</h2>
+      <div id="extensionsFields"></div>
+    </div>
+    <div class="card">
+      <h2>Fingerprints</h2>
+      <div id="fingerprintFields"></div>
+    </div>
+  </div>
+</div>
+<footer>Powered by DevStore — $4 lifetime tool</footer>
+<script>
+function $(id){return document.getElementById(id)}
+function toast(msg,type){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
+
+// ====== ASN.1 DER Parser ======
+function parseDER(buf, offset) {
+  if (offset >= buf.length) return null;
+  const tag = buf[offset];
+  const lenByte = buf[offset + 1];
+  let length, headerLen;
+  if (lenByte < 128) {
+    length = lenByte;
+    headerLen = 2;
+  } else {
+    const numLen = lenByte & 0x7f;
+    length = 0;
+    for (let i = 0; i < numLen; i++) length = (length << 8) | buf[offset + 2 + i];
+    headerLen = 2 + numLen;
+  }
+  const valueStart = offset + headerLen;
+  const valueEnd = valueStart + length;
+  const value = buf.slice(valueStart, valueEnd);
+  const isConstructed = (tag & 0x20) !== 0;
+  let children = [];
+  if (isConstructed) {
+    let pos = valueStart;
+    while (pos < valueEnd) {
+      const child = parseDER(buf, pos);
+      if (!child) break;
+      children.push(child);
+      pos = child.nextOffset;
+    }
+  }
+  return { tag, length, value, children, isConstructed, nextOffset: valueEnd };
+}
+
+function readIntBytes(bytes) {
+  if (bytes.length === 0) return '00';
+  // Strip leading zero if positive number
+  let start = 0;
+  if (bytes.length > 1 && bytes[0] === 0x00 && (bytes[1] & 0x80) === 0) start = 1;
+  let hex = '';
+  for (let i = start; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
+  return hex.toUpperCase();
+}
+
+function decodeOID(bytes) {
+  const parts = [];
+  let val = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    val = (val << 7) | (bytes[i] & 0x7f);
+    if (!(bytes[i] & 0x80)) {
+      parts.push(val);
+      val = 0;
+    }
+  }
+  if (parts.length < 1) return '';
+  return Math.floor(parts[0] / 40) + '.' + (parts[0] % 40) + (parts.length > 1 ? '.' + parts.slice(1).join('.') : '');
+}
+
+const OID_NAMES = {
+  '2.5.4.3': 'CN', '2.5.4.4': 'SN', '2.5.4.5': 'Serial Number',
+  '2.5.4.6': 'C', '2.5.4.7': 'L', '2.5.4.8': 'ST', '2.5.4.9': 'Street',
+  '2.5.4.10': 'O', '2.5.4.11': 'OU', '2.5.4.12': 'Title',
+  '2.5.4.13': 'Description', '2.5.4.17': 'Postal Code',
+  '2.5.4.42': 'GN', '2.5.4.43': 'Initials',
+  '1.2.840.113549.1.9.1': 'E',
+  '0.9.2342.19200300.100.1.25': 'DC',
+  '0.9.2342.19200300.100.1.1': 'UID',
+  '2.5.29.14': 'Subject Key Identifier',
+  '2.5.29.15': 'Key Usage',
+  '2.5.29.17': 'Subject Alternative Name',
+  '2.5.29.19': 'Basic Constraints',
+  '2.5.29.35': 'Authority Key Identifier',
+  '2.5.29.37': 'Extended Key Usage',
+  '2.5.29.32': 'Certificate Policies',
+  '2.5.29.31': 'CRL Distribution Points',
+  '1.3.6.1.5.5.7.1.1': 'Authority Information Access',
+  '2.5.29.30': 'Name Constraints',
+  '2.5.29.36': 'Policy Constraints',
+  '2.5.29.54': 'No Check'
+};
+
+const ALG_OIDS = {
+  '1.2.840.113549.1.1.1': 'RSA',
+  '1.2.840.113549.1.1.5': 'sha1WithRSA',
+  '1.2.840.113549.1.1.11': 'sha256WithRSA',
+  '1.2.840.113549.1.1.12': 'sha384WithRSA',
+  '1.2.840.113549.1.1.13': 'sha512WithRSA',
+  '1.2.840.10045.2.1': 'EC',
+  '1.2.840.10045.4.3.2': 'ecdsaWithSHA256',
+  '1.2.840.10045.4.3.3': 'ecdsaWithSHA384',
+  '1.2.840.10045.4.3.4': 'ecdsaWithSHA512',
+  '1.2.840.10040.4.1': 'DSA',
+  '1.2.840.10040.4.3': 'dsaWithSHA1',
+  '1.3.14.3.2.26': 'SHA-1',
+  '1.3.6.1.5.5.7.48.1': 'OCSP',
+  '1.3.6.1.5.5.7.48.2': 'CA Issuers'
+};
+
+const KU_NAMES = ['digitalSignature','nonRepudiation','keyEncipherment','dataEncipherment','keyAgreement','keyCertSign','cRLSign','encipherOnly','decipherOnly'];
+
+function oidName(oid) { return OID_NAMES[oid] || oid; }
+function algName(oid) { return ALG_OIDS[oid] || oid; }
+
+function stringFromBytes(bytes) {
+  return String.fromCharCode.apply(null, bytes);
+}
+
+function parseDate(bytes, tag) {
+  const str = stringFromBytes(bytes);
+  try {
+    if (tag === 0x17) { // UTCTime: YYMMDDHHMMSSZ
+      const yy = parseInt(str.substring(0, 2));
+      const year = yy < 50 ? 2000 + yy : 1900 + yy;
+      const month = parseInt(str.substring(2, 4)) - 1;
+      const day = parseInt(str.substring(4, 6));
+      const hour = parseInt(str.substring(6, 8));
+      const min = parseInt(str.substring(8, 10));
+      const sec = parseInt(str.substring(10, 12));
+      return new Date(Date.UTC(year, month, day, hour, min, sec));
+    } else if (tag === 0x18) { // GeneralizedTime: YYYYMMDDHHMMSSZ
+      const year = parseInt(str.substring(0, 4));
+      const month = parseInt(str.substring(4, 6)) - 1;
+      const day = parseInt(str.substring(6, 8));
+      const hour = parseInt(str.substring(8, 10));
+      const min = parseInt(str.substring(10, 12));
+      const sec = parseInt(str.substring(12, 14));
+      return new Date(Date.UTC(year, month, day, hour, min, sec));
+    }
+  } catch(e) {}
+  return new Date(NaN);
+}
+
+function formatDate(d) {
+  if (isNaN(d.getTime())) return 'Invalid date';
+  return d.toUTCString().replace('GMT', 'UTC');
+}
+
+// ====== Certificate Parser ======
+function parseRDN(seqNode) {
+  const attrs = [];
+  for (const setNode of seqNode.children || []) {
+    for (const attrSeq of setNode.children || []) {
+      if (attrSeq.children && attrSeq.children.length >= 2) {
+        const oid = decodeOID(attrSeq.children[0].value);
+        const valNode = attrSeq.children[1];
+        let val = '';
+        if (valNode.tag === 0x0C || valNode.tag === 0x13 || valNode.tag === 0x16) {
+          val = stringFromBytes(valNode.value);
+        } else if (valNode.isConstructed) {
+          val = stringFromBytes(valNode.value);
+        } else {
+          val = stringFromBytes(valNode.value);
+        }
+        attrs.push({ oid, name: oidName(oid), value: val });
+      }
+    }
+  }
+  return attrs;
+}
+
+function parseExtensions(extSeq) {
+  const exts = [];
+  for (const ext of extSeq.children || []) {
+    if (!ext.children || ext.children.length < 2) continue;
+    const oid = decodeOID(ext.children[0].value);
+    let critical = false;
+    let valueNodeIdx = 1;
+    if (ext.children[1].tag === 0x01) { // BOOLEAN
+      critical = ext.children[1].value[0] !== 0;
+      valueNodeIdx = 2;
+    }
+    if (valueNodeIdx >= ext.children.length) continue;
+    const valNode = ext.children[valueNodeIdx];
+    exts.push({ oid, name: oidName(oid), critical, value: valNode.value, node: valNode });
+  }
+  return exts;
+}
+
+function parseSANCert(octetBytes) {
+  // OCTET STRING contains a SEQUENCE of GeneralName
+  const node = parseDER(octetBytes, 0);
+  if (!node || node.tag !== 0x30) return [];
+  const sans = [];
+  for (const gn of node.children || []) {
+    const tag = gn.tag;
+    let val = '';
+    if (tag === 0x82) { // dNSName
+      val = stringFromBytes(gn.value);
+      sans.push({ type: 'DNS', value: val });
+    } else if (tag === 0x81) { // rfc822Name
+      val = stringFromBytes(gn.value);
+      sans.push({ type: 'Email', value: val });
+    } else if (tag === 0x86) { // URI
+      val = stringFromBytes(gn.value);
+      sans.push({ type: 'URI', value: val });
+    } else if (tag === 0x87) { // iPAddress
+      const b = gn.value;
+      if (b.length === 4) val = b.join('.');
+      else if (b.length === 16) {
+        const parts = [];
+        for (let i = 0; i < 16; i += 2) parts.push(((b[i] << 8) | b[i+1]).toString(16));
+        val = parts.join(':');
+      }
+      sans.push({ type: 'IP', value: val });
+    } else if (tag === 0xA4) { // directoryName
+      val = '<dirName>';
+      sans.push({ type: 'DirName', value: val });
+    }
+  }
+  return sans;
+}
+
+function parseKeyUsage(octetBytes) {
+  const node = parseDER(octetBytes, 0);
+  if (!node || node.tag !== 0x03) return [];
+  const unused = node.value[0] || 0;
+  const usages = [];
+  for (let i = 1; i < node.value.length; i++) {
+    for (let b = 0; b < 8; b++) {
+      const bitIdx = (i - 1) * 8 + b;
+      if (bitIdx >= KU_NAMES.length) break;
+      if (node.value[i] & (0x80 >> b)) {
+        if (i === node.value.length - 1 && b >= (8 - unused)) break;
+        usages.push(KU_NAMES[bitIdx]);
+      }
+    }
+  }
+  return usages;
+}
+
+const EKU_OIDS = {
+  '1.3.6.1.5.5.7.3.1': 'serverAuth',
+  '1.3.6.1.5.5.7.3.2': 'clientAuth',
+  '1.3.6.1.5.5.7.3.3': 'codeSigning',
+  '1.3.6.1.5.5.7.3.4': 'emailProtection',
+  '1.3.6.1.5.5.7.3.8': 'timeStamping',
+  '1.3.6.1.5.5.7.3.9': 'OCSP Signing',
+  '2.5.29.37.0': 'anyExtendedKeyUsage'
+};
+
+async function decodeCert(pem) {
+  // Parse PEM
+  let b64 = pem.replace(/-----BEGIN[^-]*-----/g, '');
+  b64 = b64.replace(/-----END[^-]*-----/g, '');
+  b64 = b64.replace(/\s+/g, '');
+  if (!b64) throw new Error('No certificate data found');
+  const der = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+
+  // Parse ASN.1 tree
+  const root = parseDER(der, 0);
+  if (!root || root.tag !== 0x30 || root.children.length < 3) {
+    throw new Error('Invalid certificate: expected SEQUENCE with 3 elements');
+  }
+  const tbs = root.children[0];
+  const outerSigAlg = root.children[1];
+
+  // Start parsing TBSCertificate
+  let idx = 0;
+
+  // Version [0] EXPLICIT INTEGER (optional)
+  let version = 1;
+  if (idx < tbs.children.length && tbs.children[idx].tag === 0xA0) {
+    const verInt = tbs.children[idx].children && tbs.children[idx].children[0];
+    if (verInt && verInt.value.length > 0) version = verInt.value[verInt.value.length - 1] + 1;
+    idx++;
+  }
+
+  // Serial Number
+  if (idx >= tbs.children.length) throw new Error('Missing serial number');
+  const serialHex = readIntBytes(tbs.children[idx].value);
+  const serialDec = tbs.children[idx].value.length <= 8
+    ? tbs.children[idx].value.reduce((a,b) => a * 256 + b, 0).toString()
+    : serialHex;
+  idx++;
+
+  // Signature Algorithm
+  if (idx >= tbs.children.length) throw new Error('Missing signature algorithm');
+  const sigAlgOID = decodeOID(tbs.children[idx].children[0].value);
+  idx++;
+
+  // Issuer
+  if (idx >= tbs.children.length) throw new Error('Missing issuer');
+  const issuer = parseRDN(tbs.children[idx]);
+  idx++;
+
+  // Validity
+  if (idx >= tbs.children.length) throw new Error('Missing validity');
+  const validitySeq = tbs.children[idx];
+  const notBefore = validitySeq.children && validitySeq.children[0]
+    ? parseDate(validitySeq.children[0].value, validitySeq.children[0].tag) : new Date(NaN);
+  const notAfter = validitySeq.children && validitySeq.children[1]
+    ? parseDate(validitySeq.children[1].value, validitySeq.children[1].tag) : new Date(NaN);
+  idx++;
+
+  // Subject
+  if (idx >= tbs.children.length) throw new Error('Missing subject');
+  const subject = parseRDN(tbs.children[idx]);
+  idx++;
+
+  // SPKI
+  if (idx >= tbs.children.length) throw new Error('Missing SPKI');
+  const spkiNode = tbs.children[idx];
+  let pubKeyAlg = 'Unknown';
+  let keySize = 0;
+  if (spkiNode.children && spkiNode.children[0] && spkiNode.children[0].children) {
+    pubKeyAlg = algName(decodeOID(spkiNode.children[0].children[0].value));
+    // Try to get key size from BIT STRING
+    if (spkiNode.children[1] && spkiNode.children[1].tag === 0x03) {
+      keySize = (spkiNode.children[1].value.length - 1) * 8;
+    }
+  }
+  idx++;
+
+  // Extensions
+  let extensions = [];
+  let sans = [];
+  let keyUsage = [];
+  let extKeyUsage = [];
+  let basicConstraints = 'None';
+  let subjectKeyID = '';
+  let authKeyID = '';
+
+  if (idx < tbs.children.length && tbs.children[idx].tag === 0xA3) {
+    const extSeq = tbs.children[idx].children && tbs.children[idx].children[0];
+    if (extSeq) {
+      extensions = parseExtensions(extSeq);
+      for (const ext of extensions) {
+        if (ext.oid === '2.5.29.17') {
+          sans = parseSANCert(ext.value);
+        } else if (ext.oid === '2.5.29.15') {
+          keyUsage = parseKeyUsage(ext.value);
+        } else if (ext.oid === '2.5.29.37') {
+          const ekuNode = parseDER(ext.value, 0);
+          if (ekuNode) {
+            extKeyUsage = (ekuNode.children || []).map(c => EKU_OIDS[decodeOID(c.value)] || decodeOID(c.value));
+          }
+        } else if (ext.oid === '2.5.29.19') {
+          const bcNode = parseDER(ext.value, 0);
+          if (bcNode && bcNode.children) {
+            const caChild = bcNode.children.find(c => c.tag === 0x01);
+            if (caChild) basicConstraints = caChild.value[0] ? 'CA: TRUE' : 'CA: FALSE';
+            const pathLen = bcNode.children.find(c => c.tag === 0x02);
+            if (pathLen) basicConstraints += ', Path Length: ' + pathLen.value[0];
+          }
+        } else if (ext.oid === '2.5.29.14') {
+          const skiNode = parseDER(ext.value, 0);
+          if (skiNode) subjectKeyID = Array.from(skiNode.value).map(b => b.toString(16).padStart(2, '0')).join(':').toUpperCase();
+        } else if (ext.oid === '2.5.29.35') {
+          const akiNode = parseDER(ext.value, 0);
+          if (akiNode) {
+            const keyIdChild = (akiNode.children || []).find(c => c.tag === 0x80);
+            if (keyIdChild) authKeyID = Array.from(keyIdChild.value).map(b => b.toString(16).padStart(2, '0')).join(':').toUpperCase();
+          }
+        }
+      }
+    }
+  }
+
+  // Outer signature algorithm
+  let outerAlg = '';
+  if (outerSigAlg && outerSigAlg.children) {
+    outerAlg = algName(decodeOID(outerSigAlg.children[0].value));
+  }
+
+  // Fingerprints
+  const sha1Raw = await crypto.subtle.digest('SHA-1', der);
+  const sha256Raw = await crypto.subtle.digest('SHA-256', der);
+  const sha1 = Array.from(new Uint8Array(sha1Raw)).map(b => b.toString(16).padStart(2, '0')).join(':').toUpperCase();
+  const sha256 = Array.from(new Uint8Array(sha256Raw)).map(b => b.toString(16).padStart(2, '0')).join(':').toUpperCase();
+
+  return {
+    version, serialHex, serialDec, sigAlgOID: algName(sigAlgOID), outerAlg,
+    issuer, subject,
+    notBefore, notAfter,
+    pubKeyAlg, keySize,
+    sans, keyUsage, extKeyUsage, basicConstraints, subjectKeyID, authKeyID,
+    sha1, sha256, extensions
+  };
+}
+
+// ====== Display ======
+function renderAttrs(attrs) {
+  if (!attrs || attrs.length === 0) return '<div class="field-row"><span class="field-label">(empty)</span></div>';
+  return attrs.map(a =>
+    '<div class="field-row"><span class="field-label">' + escapeHtml(a.name) + '</span><span class="field-value">' + escapeHtml(a.value) + '</span></div>'
+  ).join('');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function decode() {
+  const pem = $('pemInput').value.trim();
+  if (!pem) { toast('Please paste a PEM certificate first', 'error'); return; }
+  $('loading').style.display = 'block';
+  $('result').style.display = 'none';
+  $('errorMsg').style.display = 'none';
+
+  try {
+    const cert = await decodeCert(pem);
+    $('loading').style.display = 'none';
+
+    // Validity badge
+    const now = new Date();
+    const valid = cert.notBefore <= now && cert.notAfter >= now;
+    const expired = cert.notAfter < now;
+    const badge = $('validityBadge');
+    if (valid) {
+      badge.innerHTML = '<span class="badge badge-valid">Valid</span>';
+    } else if (expired) {
+      badge.innerHTML = '<span class="badge badge-expired">Expired</span>';
+    } else {
+      badge.innerHTML = '<span class="badge badge-warning">Not Yet Valid</span>';
+    }
+
+    // Days remaining
+    const daysRem = Math.floor((cert.notAfter - now) / (1000 * 60 * 60 * 24));
+    const cd = $('countdownDisplay');
+    if (valid) {
+      cd.className = 'countdown ' + (daysRem > 30 ? 'countdown-green' : daysRem > 0 ? 'countdown-orange' : 'countdown-red');
+      cd.textContent = daysRem + ' days remaining';
+    } else if (expired) {
+      cd.className = 'countdown countdown-red';
+      cd.textContent = Math.abs(daysRem) + ' days past expiry';
+    } else {
+      const daysUntil = Math.ceil((cert.notBefore - now) / (1000 * 60 * 60 * 24));
+      cd.className = 'countdown countdown-orange';
+      cd.textContent = daysUntil + ' days until valid';
+    }
+
+    $('serialDisplay').innerHTML = 'Serial: <span style="font-family:monospace;font-size:11px">' + cert.serialHex + '</span>';
+
+    // Subject
+    $('subjectFields').innerHTML = renderAttrs(cert.subject);
+
+    // Issuer
+    $('issuerFields').innerHTML = renderAttrs(cert.issuer);
+
+    // Validity
+    $('validityFields').innerHTML =
+      '<div class="field-row"><span class="field-label">Not Before</span><span class="field-value">' + formatDate(cert.notBefore) + '</span></div>' +
+      '<div class="field-row"><span class="field-label">Not After</span><span class="field-value">' + formatDate(cert.notAfter) + '</span></div>' +
+      '<div class="field-row"><span class="field-label">Version</span><span class="field-value">v' + cert.version + '</span></div>' +
+      '<div class="field-row"><span class="field-label">Signature Alg</span><span class="field-value">' + cert.sigAlgOID + '</span></div>';
+
+    // Public Key
+    $('pubkeyFields').innerHTML =
+      '<div class="field-row"><span class="field-label">Algorithm</span><span class="field-value">' + cert.pubKeyAlg + '</span></div>' +
+      '<div class="field-row"><span class="field-label">Key Size</span><span class="field-value">' + (cert.keySize ? cert.keySize + ' bits' : 'N/A') + '</span></div>';
+
+    // Extensions
+    let extHtml = '';
+    if (cert.sans.length > 0) {
+      extHtml += '<div class="ext-item"><strong style="color:var(--text);font-size:13px">Subject Alternative Name</strong><br>';
+      extHtml += cert.sans.map(s => '<span class="tag" onclick="copyText(\'' + escapeHtml(s.value) + '\')" title="Click to copy">' + escapeHtml(s.type) + ': ' + escapeHtml(s.value) + '</span>').join(' ');
+      extHtml += '</div>';
+    }
+    if (cert.keyUsage.length > 0) {
+      extHtml += '<div class="ext-item"><strong style="color:var(--text);font-size:13px">Key Usage</strong><br>';
+      extHtml += cert.keyUsage.map(k => '<span class="tag">' + k + '</span>').join(' ');
+      extHtml += '</div>';
+    }
+    if (cert.extKeyUsage.length > 0) {
+      extHtml += '<div class="ext-item"><strong style="color:var(--text);font-size:13px">Extended Key Usage</strong><br>';
+      extHtml += cert.extKeyUsage.map(k => '<span class="tag">' + k + '</span>').join(' ');
+      extHtml += '</div>';
+    }
+    if (cert.basicConstraints !== 'None') {
+      extHtml += '<div class="ext-item"><strong style="color:var(--text);font-size:13px">Basic Constraints</strong><br><span class="tag">' + cert.basicConstraints + '</span></div>';
+    }
+    if (cert.subjectKeyID) {
+      extHtml += '<div class="ext-item"><strong style="color:var(--text);font-size:13px">Subject Key Identifier</strong><br><span style="font-family:monospace;font-size:11px;color:var(--text2)">' + cert.subjectKeyID + '</span></div>';
+    }
+    if (cert.authKeyID) {
+      extHtml += '<div class="ext-item"><strong style="color:var(--text);font-size:13px">Authority Key Identifier</strong><br><span style="font-family:monospace;font-size:11px;color:var(--text2)">' + cert.authKeyID + '</span></div>';
+    }
+    if (!extHtml) extHtml = '<div class="field-row"><span class="field-label">No extensions</span></div>';
+
+    // Other parsed extensions
+    const shownExts = new Set(['2.5.29.14','2.5.29.15','2.5.29.17','2.5.29.19','2.5.29.35','2.5.29.37']);
+    const otherExts = cert.extensions.filter(e => !shownExts.has(e.oid));
+    if (otherExts.length > 0) {
+      extHtml += '<div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">';
+      otherExts.forEach(e => {
+        extHtml += '<div class="ext-item"><span style="font-size:12px;color:var(--text)">' + escapeHtml(e.name) + '</span> ' +
+          (e.critical ? '<span class="badge badge-warning" style="font-size:10px;padding:1px 6px">critical</span>' : '') +
+          '<span class="ext-oid"> (' + e.oid + ')</span></div>';
+      });
+      extHtml += '</div>';
+    }
+
+    $('extensionsFields').innerHTML = extHtml;
+
+    // Fingerprints
+    $('fingerprintFields').innerHTML =
+      '<div class="fingerprint-label">SHA-256 Fingerprint</div>' +
+      '<div class="fingerprint" onclick="copyText(\'' + cert.sha256 + '\')" style="cursor:pointer" title="Click to copy">' + cert.sha256 + '</div>' +
+      '<div class="fingerprint-label" style="margin-top:12px">SHA-1 Fingerprint</div>' +
+      '<div class="fingerprint" onclick="copyText(\'' + cert.sha1 + '\')" style="cursor:pointer" title="Click to copy">' + cert.sha1 + '</div>';
+
+    $('result').style.display = 'block';
+    toast('Certificate decoded successfully');
+  } catch (e) {
+    $('loading').style.display = 'none';
+    $('errorMsg').textContent = 'Decode error: ' + e.message;
+    $('errorMsg').style.display = 'block';
+    toast('Decode failed', 'error');
+  }
+}
+
+function copyText(text) {
+  navigator.clipboard.writeText(text).then(() => toast('Copied!')).catch(() => toast('Copy failed', 'error'));
+}
+
+async function loadExample() {
+  $('pemInput').value = `-----BEGIN CERTIFICATE-----
+MIIEFTCCAv2gAwIBAgIUPR8D2kFiNeI79bnSDkZEB+SVSJcwDQYJKoZIhvcNAQEL
+BQAwfDELMAkGA1UEBhMCVVMxEzARBgNVBAgMCkNhbGlmb3JuaWExFjAUBgNVBAcM
+DVNhbiBGcmFuY2lzY28xFDASBgNVBAoMC0V4YW1wbGUgSW5jMRQwEgYDVQQLDAtF
+bmdpbmVlcmluZzEUMBIGA1UEAwwLZXhhbXBsZS5jb20wHhcNMjYwNTEzMDYzNzA4
+WhcNMjcwNTEzMDYzNzA4WjB8MQswCQYDVQQGEwJVUzETMBEGA1UECAwKQ2FsaWZv
+cm5pYTEWMBQGA1UEBwwNU2FuIEZyYW5jaXNjbzEUMBIGA1UECgwLRXhhbXBsZSBJ
+bmMxFDASBgNVBAsMC0VuZ2luZWVyaW5nMRQwEgYDVQQDDAtleGFtcGxlLmNvbTCC
+ASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBALNuubDoSD8xX12a8nzzu5Cc
+SNqZ5Ff99DnJA5XTWYI1qgkWxE6jWhhoSMjXJFYgqHFhntW1DPut88kkXvEZ96Rr
+cWiRgiXFHY5S4tCU6gOZGhQWCqPIdhRJU02LUwC+UamJL+K5DE6iXMeIMBudZwf1
+65ZhPxYHnUpmMoTf/rCpuC4OEwlMXmy6bq0RBP9QRiwMqi/68NVZSsdv7isoyh/1
+Kmpl+9whXKmliakPyp1Qqqj7l+AY9d26j3StBLoww/AbQdvLv0+Who6O0NHfQD+j
+UbwNZ4hJdvNLpkghQwS0vQw1hCebFW8H3AiXoqKgjgOTQKrWyJ37pOlcDtDuxFEC
+AwEAAaOBjjCBizAdBgNVHQ4EFgQUHfKAWAVc6+f+8jVTc2dkccTW9LEwHwYDVR0j
+BBgwFoAUHfKAWAVc6+f+8jVTc2dkccTW9LEwDwYDVR0TAQH/BAUwAwEB/zA4BgNV
+HREEMTAvggtleGFtcGxlLmNvbYIPd3d3LmV4YW1wbGUuY29tgg9hcGkuZXhhbXBs
+ZS5jb20wDQYJKoZIhvcNAQELBQADggEBACq1UqShofRAfjmELzAChT6lEKMovTRO
+tGlJ36cFd+TIBDsD/dLhk10U/K12W3dq72FyZ/iQZs5EBsbpVNNp6Mo7f/ynTJnN
+TbXlV87JvRwU8ZIg5wDKDrdYBjIZQdiv2CSpfijThkbMm57cZa37wvT+TwVjbms2
+M6Yi2709zQl4OE4QJdy6qVTYioDm5E0CI1jFgBmPJtkVkD/y7K3xoi24ia0I0xbq
+dx3AT/7Yx0CtB0cY+cFUGnPe9wTPT3lUa2xc4OsieDp2xQVKZIR1wGPhOPg9h22K
+4jibIr1abHnzcbYf8GeuCDQfKmNaBWYnC4f4amPtUISaxbp+1O6FF+k=
+-----END CERTIFICATE-----`;
+  await decode();
+}
+</script>
+</body>
+</html>

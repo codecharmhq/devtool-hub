@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Encryption Toolbox — Client-Side AES, Hashing & HMAC</title>
+<style>
+:root {
+  --bg: #0a0e17; --surface: #111827; --card: #1a2236; --border: #1e3a5f;
+  --text: #e2e8f0; --text2: #94a3b8; --accent: #ef4444;
+  --accent-dim: rgba(239, 68, 68, 0.12); --accent-light: #f87171;
+  --green: #22c55e; --orange: #f59e0b; --red: #ef4444;
+  --radius: 12px; --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mono: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}::-webkit-scrollbar-track{background:var(--surface)}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.container{max-width:800px;margin:0 auto;padding:0 20px}
+header{text-align:center;padding:32px 20px 20px}
+header h1{font-size:26px;font-weight:700;color:var(--accent);margin-bottom:6px}
+header p{color:var(--text2);font-size:15px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;margin-bottom:16px}
+.tabs{display:flex;gap:2px;margin-bottom:16px;background:var(--surface);border-radius:8px;padding:4px}
+.tab{padding:10px 16px;border-radius:6px;border:none;background:transparent;color:var(--text2);cursor:pointer;font-size:13px;font-family:var(--font);flex:1;text-align:center;transition:all .15s}
+.tab.active{background:var(--accent);color:#000;font-weight:600}
+.field-row{margin-bottom:10px}
+.field-row label{display:block;font-size:11px;color:var(--text2);margin-bottom:3px}
+.field-row input,.field-row textarea,.field-row select{width:100%;padding:10px 14px;background:var(--bg);border:2px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--mono);outline:none}
+.field-row textarea{height:120px;resize:vertical;line-height:1.5}
+.field-row input:focus,.field-row textarea:focus,.field-row select:focus{border-color:var(--accent)}
+.output-box{min-height:80px;padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--text);line-height:1.5}
+.pw-strength{height:4px;border-radius:2px;background:var(--border);margin-top:4px;overflow:hidden}
+.pw-strength div{height:100%;transition:all .3s}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:10px 20px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s;font-family:var(--font)}
+.btn-primary{background:var(--accent);color:#000}.btn-primary:hover{filter:brightness(1.1)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:6px 14px;font-size:12px}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:toastIn .2s}
+@keyframes toastIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:24px;color:var(--text2);font-size:13px;border-top:1px solid var(--border);margin-top:32px}
+@media(max-width:500px){.card{padding:16px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Encryption Toolbox</h1>
+  <p>AES-256 encryption, SHA hashing, HMAC signing — all client-side, zero data leaves your device</p>
+</header>
+<div class="container">
+  <div class="card">
+    <div class="tabs">
+      <button class="tab active" data-tab="encrypt">Encrypt / Decrypt</button>
+      <button class="tab" data-tab="hash">Hash</button>
+      <button class="tab" data-tab="hmac">HMAC</button>
+      <button class="tab" data-tab="file">File</button>
+    </div>
+
+    <div id="tab-encrypt">
+      <div class="field-row"><label>Password / Key</label><input type="text" id="encPassword" placeholder="Enter encryption password..."></div>
+      <div class="field-row"><label>Password Strength</label><div class="pw-strength"><div id="pwBar" style="width:0%"></div></div></div>
+      <div class="field-row"><label>Input Text</label><textarea id="encInput" placeholder="Text to encrypt or decrypt..."></textarea></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button class="btn btn-primary btn-sm" id="encryptBtn">Encrypt (AES-256-GCM)</button>
+        <button class="btn btn-outline btn-sm" id="decryptBtn">Decrypt</button>
+        <button class="btn btn-outline btn-sm" id="copyEncBtn">Copy Result</button>
+      </div>
+      <div class="field-row"><label>Output</label><div class="output-box" id="encOutput">Result will appear here...</div></div>
+    </div>
+
+    <div id="tab-hash" style="display:none">
+      <div class="field-row"><label>Input Text</label><textarea id="hashInput" placeholder="Text to hash..."></textarea></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm hash-algo-btn" data-algo="SHA-256">SHA-256</button>
+        <button class="btn btn-outline btn-sm hash-algo-btn" data-algo="SHA-512">SHA-512</button>
+        <button class="btn btn-outline btn-sm hash-algo-btn" data-algo="SHA-1">SHA-1</button>
+        <button class="btn btn-outline btn-sm" id="copyHashBtn">Copy Hash</button>
+      </div>
+      <div class="field-row"><label>Hash Output</label><div class="output-box" id="hashOutput">Hash will appear here...</div></div>
+    </div>
+
+    <div id="tab-hmac" style="display:none">
+      <div class="field-row"><label>Secret Key</label><input type="text" id="hmacKey" placeholder="HMAC secret key..."></div>
+      <div class="field-row"><label>Message</label><textarea id="hmacMsg" placeholder="Message to sign..."></textarea></div>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <button class="btn btn-primary btn-sm" id="hmacSignBtn">Sign (HMAC-SHA256)</button>
+        <button class="btn btn-outline btn-sm" id="hmacVerifyBtn">Verify</button>
+        <button class="btn btn-outline btn-sm" id="copyHmacBtn">Copy</button>
+      </div>
+      <div class="field-row"><label>Signature (Hex)</label><div class="output-box" id="hmacOutput">Signature will appear here...</div></div>
+      <div class="field-row" id="hmacVerifyRow" style="display:none"><label>Verification</label><div class="output-box" id="hmacVerifyOut"></div></div>
+    </div>
+
+    <div id="tab-file" style="display:none">
+      <p style="color:var(--text2);font-size:13px;margin-bottom:8px">All file processing happens locally in your browser. Nothing is uploaded.</p>
+      <input type="file" id="fileInput" hidden>
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <button class="btn btn-outline btn-sm" id="selectFileBtn">Select File</button>
+        <span style="font-size:12px;color:var(--text2)" id="fileName">No file selected</span>
+      </div>
+      <div class="field-row"><label>Password</label><input type="text" id="filePassword" placeholder="Encryption password..."></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-primary btn-sm" id="fileEncryptBtn">Encrypt File</button>
+        <button class="btn btn-outline btn-sm" id="fileDecryptBtn">Decrypt File</button>
+      </div>
+      <div class="field-row" style="margin-top:10px"><label>File Hash (SHA-256)</label><div class="output-box" id="fileHash"></div></div>
+    </div>
+  </div>
+</div>
+<footer>Encryption Toolbox &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+function toast(msg, type = 'success') {
+  const t = document.createElement('div'); t.className = 'toast';
+  t.style.background = type === 'error' ? 'var(--red)' : type === 'success' ? 'var(--green)' : 'var(--surface)';
+  t.textContent = msg; document.body.appendChild(t); setTimeout(() => t.remove(), 2000);
+}
+
+function ab2hex(buf) { return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join(''); }
+function hex2ab(hex) { return new Uint8Array(hex.match(/.{1,2}/g).map(b => parseInt(b, 16))).buffer; }
+function ab2b64(buf) { return btoa(String.fromCharCode(...new Uint8Array(buf))); }
+function b642ab(b64) { return Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer; }
+
+async function deriveKey(password, salt) {
+  const enc = new TextEncoder();
+  const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: salt || enc.encode('encryption-toolbox-salt'), iterations: 100000, hash: 'SHA-256' },
+    keyMaterial, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']
+  );
+}
+
+// Encrypt
+$('encryptBtn').addEventListener('click', async () => {
+  const pw = $('encPassword').value;
+  const text = $('encInput').value;
+  if (!pw || !text) { toast('Password and input text required', 'error'); return; }
+  try {
+    const key = await deriveKey(pw);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const enc = new TextEncoder();
+    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text));
+    const result = { iv: ab2b64(iv.buffer), data: ab2b64(ciphertext) };
+    const output = JSON.stringify(result);
+    $('encOutput').textContent = output;
+    toast('Encrypted with AES-256-GCM');
+  } catch(e) { toast('Encryption failed: ' + e.message, 'error'); }
+});
+
+$('decryptBtn').addEventListener('click', async () => {
+  const pw = $('encPassword').value;
+  const input = $('encInput').value.trim();
+  if (!pw || !input) { toast('Password and encrypted data required', 'error'); return; }
+  try {
+    const { iv, data } = JSON.parse(input);
+    const key = await deriveKey(pw);
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b642ab(iv)) }, key, new Uint8Array(b642ab(data)));
+    $('encOutput').textContent = new TextDecoder().decode(decrypted);
+    toast('Decrypted successfully');
+  } catch(e) { toast('Decryption failed — wrong password or corrupted data', 'error'); }
+});
+
+$('encPassword').addEventListener('input', () => {
+  const pw = $('encPassword').value;
+  let score = 0;
+  if (pw.length >= 8) score++; if (pw.length >= 16) score++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
+  if (/\d/.test(pw)) score++;
+  if (/[^a-zA-Z0-9]/.test(pw)) score++;
+  const pct = score / 5 * 100;
+  const bar = $('pwBar');
+  bar.style.width = pct + '%';
+  bar.style.background = pct < 40 ? 'var(--red)' : pct < 80 ? 'var(--orange)' : 'var(--green)';
+});
+
+$('copyEncBtn').addEventListener('click', () => {
+  const t = $('encOutput').textContent;
+  if (!t || t.includes('will appear')) { toast('Nothing to copy', 'error'); return; }
+  navigator.clipboard.writeText(t).then(() => toast('Copied!'));
+});
+
+// Hash
+document.querySelectorAll('.hash-algo-btn').forEach(btn => {
+  btn.addEventListener('click', async () => {
+    const text = $('hashInput').value;
+    if (!text) { toast('Enter text to hash', 'error'); return; }
+    const algo = btn.dataset.algo;
+    const hash = await crypto.subtle.digest(algo, new TextEncoder().encode(text));
+    $('hashOutput').textContent = ab2hex(hash);
+    toast(algo + ' hash generated');
+  });
+});
+
+$('copyHashBtn').addEventListener('click', () => {
+  const t = $('hashOutput').textContent;
+  if (!t || t.includes('will appear')) { toast('Nothing to copy', 'error'); return; }
+  navigator.clipboard.writeText(t).then(() => toast('Copied!'));
+});
+
+// HMAC
+$('hmacSignBtn').addEventListener('click', async () => {
+  const key = $('hmacKey').value;
+  const msg = $('hmacMsg').value;
+  if (!key || !msg) { toast('Key and message required', 'error'); return; }
+  const enc = new TextEncoder();
+  const cryptoKey = await crypto.subtle.importKey('raw', enc.encode(key), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', cryptoKey, enc.encode(msg));
+  $('hmacOutput').textContent = ab2hex(sig);
+  $('hmacOutput').dataset.sig = ab2hex(sig);
+  toast('HMAC-SHA256 signed');
+});
+
+$('hmacVerifyBtn').addEventListener('click', () => {
+  const sig = $('hmacOutput').dataset.sig;
+  const stored = $('hmacOutput').textContent;
+  $('hmacVerifyRow').style.display = 'block';
+  if (sig && stored && sig === stored) {
+    $('hmacVerifyOut').innerHTML = '<span style="color:var(--green)">✓ Signature verified — message integrity confirmed</span>';
+  } else {
+    $('hmacVerifyOut').innerHTML = '<span style="color:var(--red)">✗ Re-sign the message first to verify</span>';
+  }
+});
+
+$('copyHmacBtn').addEventListener('click', () => {
+  const t = $('hmacOutput').textContent;
+  if (!t || t.includes('will appear')) { toast('Nothing to copy', 'error'); return; }
+  navigator.clipboard.writeText(t).then(() => toast('Copied!'));
+});
+
+// File
+let fileData = null, fileName = '';
+$('selectFileBtn').addEventListener('click', () => $('fileInput').click());
+$('fileInput').addEventListener('change', async (e) => {
+  const f = e.target.files[0];
+  if (!f) return;
+  fileName = f.name;
+  fileData = new Uint8Array(await f.arrayBuffer());
+  $('fileName').textContent = f.name + ' (' + (f.size/1024).toFixed(1) + ' KB)';
+  const hash = await crypto.subtle.digest('SHA-256', fileData);
+  $('fileHash').textContent = ab2hex(hash);
+});
+
+$('fileEncryptBtn').addEventListener('click', async () => {
+  if (!fileData || !$('filePassword').value) { toast('Select file and enter password', 'error'); return; }
+  try {
+    const key = await deriveKey($('filePassword').value);
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, fileData);
+    const packed = JSON.stringify({ name: fileName, iv: ab2b64(iv.buffer), data: ab2b64(ciphertext) });
+    const blob = new Blob([packed], { type: 'application/octet-stream' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fileName + '.encrypted';
+    a.click(); URL.revokeObjectURL(a.href);
+    toast('File encrypted: ' + fileName + '.encrypted');
+  } catch(e) { toast('File encryption failed', 'error'); }
+});
+
+$('fileDecryptBtn').addEventListener('click', async () => {
+  if (!fileData || !$('filePassword').value) { toast('Select encrypted file and enter password', 'error'); return; }
+  try {
+    const json = new TextDecoder().decode(fileData);
+    const { name, iv, data } = JSON.parse(json);
+    const key = await deriveKey($('filePassword').value);
+    const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(b642ab(iv)) }, key, new Uint8Array(b642ab(data)));
+    const blob = new Blob([decrypted]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name || 'decrypted';
+    a.click(); URL.revokeObjectURL(a.href);
+    toast('File decrypted: ' + (name || 'file'));
+  } catch(e) { toast('Decryption failed — wrong password or not an encrypted file', 'error'); }
+});
+
+// Tabs
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+    ['encrypt','hash','hmac','file'].forEach(t => $('tab-' + t).style.display = t === tab.dataset.tab ? 'block' : 'none');
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RESTClient — Lightweight API testing tool</title>
+<style>
+:root {
+  --bg: #0a0e17;
+  --surface: #111827;
+  --card: #1a2236;
+  --border: #1e3a5f;
+  --text: #e2e8f0;
+  --text2: #94a3b8;
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --green: #22c55e;
+  --orange: #f59e0b;
+  --red: #ef4444;
+  --radius: 10px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.app-layout{display:flex;max-width:1200px;margin:0 auto;padding:0 20px;gap:16px}
+.main-area{flex:1;min-width:0}
+.sidebar{width:260px;flex-shrink:0}
+header{text-align:center;padding:30px 20px 20px}
+header h1{font-size:28px;font-weight:700;margin-bottom:6px}
+header p{color:var(--text2);font-size:14px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:14px}
+.card h2{font-size:15px;margin-bottom:10px;color:var(--text2)}
+.card h3{font-size:13px;margin-bottom:8px;color:var(--text2)}
+textarea,input[type="text"],input[type="number"],select{width:100%;padding:9px 12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:13px;font-family:var(--font);resize:vertical;outline:none}
+textarea:focus,input:focus,select:focus{border-color:var(--accent)}
+textarea{min-height:100px;font-family:'Cascadia Code','Fira Code',monospace;font-size:13px}
+input[type="text"]{font-family:'Cascadia Code','Fira Code',monospace;font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--accent);color:#fff}
+.btn-primary:hover{background:var(--accent-hover)}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--accent)}
+.btn-sm{padding:5px 12px;font-size:12px}
+.btn-danger{background:var(--red);color:#fff}
+.btn-danger:hover{background:#dc2626}
+.row{display:flex;gap:8px;align-items:center}
+.row.grow>*{flex:1}
+.tag{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.tag-get{background:#1a3a5c;color:#60a5fa}
+.tag-post{background:#1a3c2a;color:#4ade80}
+.tag-put{background:#3a2e1a;color:#fbbf24}
+.tag-delete{background:#3c1a1a;color:#f87171}
+.tag-patch{background:#2a1a3c;color:#c084fc}
+.output-box{background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;min-height:50px;font-family:'Cascadia Code','Fira Code',monospace;font-size:13px;white-space:pre-wrap;word-break:break-all;position:relative;max-height:400px;overflow:auto}
+.output-box code{font-size:13px}
+.method-badge{display:inline-block;padding:3px 10px;border-radius:4px;font-size:12px;font-weight:700;margin-right:6px}
+.status-line{display:flex;align-items:center;gap:10px;margin-bottom:10px;padding:8px 12px;background:var(--bg);border-radius:8px;font-size:14px;font-weight:600}
+.status-line .label{color:var(--text2);font-weight:400}
+.history-item{padding:8px 10px;border-radius:6px;margin-bottom:4px;cursor:pointer;border:1px solid transparent;transition:all .1s;font-size:12px}
+.history-item:hover{border-color:var(--border);background:var(--surface)}
+.history-item .url{color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.history-item .meta{display:flex;justify-content:space-between;color:var(--text2);font-size:11px;margin-top:2px}
+.header-row{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.header-row input[type="text"]{font-family:var(--font);font-size:12px;padding:7px 10px}
+.header-row .btn{padding:5px 10px;font-size:11px}
+.header-row .grow{flex:1}
+.label-text{font-size:12px;color:var(--text2);margin-bottom:4px;display:block}
+.empty-state{text-align:center;padding:30px 10px;color:var(--text2);font-size:13px}
+.empty-state p{margin-bottom:8px}
+.spinner{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;margin-right:6px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.header-toggle{display:none}
+.toast{position:fixed;bottom:20px;right:20px;padding:10px 20px;border-radius:8px;font-size:13px;z-index:999;animation:in .2s}
+@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+footer{text-align:center;padding:24px 20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:30px}
+@media(max-width:800px){.app-layout{flex-direction:column}.sidebar{width:100%}}
+</style>
+</head>
+<body>
+<header>
+  <h1>RESTClient</h1>
+  <p>Lightweight API testing tool</p>
+</header>
+<div class="app-layout">
+  <div class="main-area" id="app">
+    <div class="card">
+      <div class="row grow" style="margin-bottom:10px">
+        <select id="method" style="width:auto;flex:0 0 110px;font-weight:600">
+          <option value="GET">GET</option>
+          <option value="POST">POST</option>
+          <option value="PUT">PUT</option>
+          <option value="DELETE">DELETE</option>
+          <option value="PATCH">PATCH</option>
+        </select>
+        <input type="text" id="urlInput" placeholder="https://api.example.com/endpoint" style="flex:1">
+        <button class="btn btn-primary" id="sendBtn" style="flex:0 0 auto">Send</button>
+      </div>
+    </div>
+
+    <div class="card" id="headersCard">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0">Headers</h2>
+        <button class="btn btn-outline btn-sm" id="addHeaderBtn">+ Add</button>
+      </div>
+      <div id="headersList"></div>
+    </div>
+
+    <div class="card" id="bodyCard" style="display:none">
+      <h2>Request Body</h2>
+      <textarea id="reqBody" placeholder='{"key": "value"}'></textarea>
+    </div>
+
+    <div class="card" id="responseCard" style="display:none">
+      <h2>Response</h2>
+      <div id="statusLine" class="status-line"></div>
+      <div style="margin-bottom:8px">
+        <span class="label-text">Response Headers</span>
+        <div class="output-box" id="respHeaders" style="max-height:150px;font-size:12px"></div>
+      </div>
+      <div>
+        <span class="label-text">Response Body</span>
+        <div class="output-box" id="respBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="sidebar" id="historySidebar">
+    <div class="card" style="padding:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h2 style="margin:0;font-size:14px">History</h2>
+        <button class="btn btn-outline btn-sm" id="clearHistoryBtn" style="font-size:10px">Clear</button>
+      </div>
+      <div id="historyList">
+        <div class="empty-state"><p>No requests yet</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="api-playground.html" class="related-card">
+      <span class="related-icon">🛠️</span>
+      <span class="related-name">API Playground</span>
+      <span class="related-desc">Test and debug APIs</span>
+    </a>
+    <a href="json-formatter.html" class="related-card">
+      <span class="related-icon">📋</span>
+      <span class="related-name">JSON Formatter</span>
+      <span class="related-desc">Format and validate JSON</span>
+    </a>
+    <a href="jwt-debugger.html" class="related-card">
+      <span class="related-icon">🔐</span>
+      <span class="related-name">JWT Debugger</span>
+      <span class="related-desc">Decode and debug JWT tokens</span>
+    </a>
+    <a href="url-toolbox.html" class="related-card">
+      <span class="related-icon">🔗</span>
+      <span class="related-name">URL Toolbox</span>
+      <span class="related-desc">URL encoding and parsing tools</span>
+    </a>
+  </div>
+</section>
+
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--text); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+
+<footer>RESTClient &copy; 2026 — $4 lifetime · No subscription</footer>
+<script>
+const $=id=>document.getElementById(id);
+const method=$('method'),urlInput=$('urlInput'),sendBtn=$('sendBtn');
+const headersList=$('headersList'),addHeaderBtn=$('addHeaderBtn');
+const reqBody=$('reqBody'),bodyCard=$('bodyCard');
+const responseCard=$('responseCard'),statusLine=$('statusLine');
+const respHeaders=$('respHeaders'),respBody=$('respBody');
+const historyList=$('historyList'),clearHistoryBtn=$('clearHistoryBtn');
+
+function toast(msg,type='success'){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2500)}
+function copyText(text){navigator.clipboard.writeText(text).then(()=>toast('Copied!')).catch(()=>toast('Copy failed','error'))}
+
+// ---------- METHOD ----------
+method.addEventListener('change',()=>{
+  const m=method.value;
+  bodyCard.style.display=(m==='POST'||m==='PUT'||m==='PATCH')?'block':'none';
+});
+
+// ---------- HEADERS ----------
+let headerCount=0;
+function addHeaderRow(key='',val=''){
+  headerCount++;
+  const div=document.createElement('div');
+  div.className='header-row';
+  div.dataset.id=headerCount;
+  div.innerHTML=`
+    <input type="text" class="hdr-key" placeholder="Key" value="${key}" style="flex:1">
+    <input type="text" class="hdr-val" placeholder="Value" value="${val}" style="flex:2">
+    <button class="btn btn-outline btn-sm remove-hdr" style="flex:0">✕</button>
+  `;
+  div.querySelector('.remove-hdr').addEventListener('click',()=>div.remove());
+  headersList.appendChild(div);
+}
+addHeaderBtn.addEventListener('click',()=>addHeaderRow());
+addHeaderRow('Content-Type','application/json');
+
+function getHeaders(){
+  const h={};
+  document.querySelectorAll('.header-row').forEach(row=>{
+    const k=row.querySelector('.hdr-key').value.trim();
+    const v=row.querySelector('.hdr-val').value.trim();
+    if(k)h[k]=v;
+  });
+  return h;
+}
+
+// ---------- HISTORY ----------
+function loadHistory(){
+  try{return JSON.parse(localStorage.getItem('rc_history')||'[]')}catch(e){return[]}
+}
+function saveHistory(h){
+  localStorage.setItem('rc_history',JSON.stringify(h.slice(0,10)));
+}
+function renderHistory(){
+  const h=loadHistory();
+  historyList.innerHTML='';
+  if(!h.length){historyList.innerHTML='<div class="empty-state"><p>No requests yet</p></div>';return}
+  h.forEach((item,i)=>{
+    const div=document.createElement('div');
+    div.className='history-item';
+    div.innerHTML=`
+      <div class="url"><span class="tag tag-${item.method.toLowerCase()}">${item.method}</span> ${item.url}</div>
+      <div class="meta"><span>${item.status||'—'}</span><span>${new Date(item.time).toLocaleTimeString()}</span></div>
+    `;
+    div.addEventListener('click',()=>restoreRequest(i));
+    historyList.appendChild(div);
+  });
+}
+function addHistory(method,url,status){
+  if(!url)return;
+  let h=loadHistory();
+  h=h.filter(item=>!(item.method===method&&item.url===url));
+  h.unshift({method,url,status:status||'—',time:Date.now()});
+  saveHistory(h);
+  renderHistory();
+}
+function restoreRequest(idx){
+  const h=loadHistory()[idx];
+  if(!h)return;
+  method.value=h.method;
+  urlInput.value=h.url;
+  bodyCard.style.display=(h.method==='POST'||h.method==='PUT'||h.method==='PATCH')?'block':'none';
+  toast('Request restored from history');
+}
+clearHistoryBtn.addEventListener('click',()=>{
+  if(!confirm('Clear all history?'))return;
+  localStorage.removeItem('rc_history');
+  renderHistory();
+  toast('History cleared');
+});
+
+// ---------- SEND ----------
+sendBtn.addEventListener('click',sendRequest);
+urlInput.addEventListener('keydown',e=>{if(e.key==='Enter')sendRequest()});
+
+async function sendRequest(){
+  const m=method.value,u=urlInput.value.trim();
+  if(!u){toast('Please enter a URL','error');return}
+
+  sendBtn.disabled=true;
+  sendBtn.innerHTML='<span class="spinner"></span>Sending...';
+  responseCard.style.display='none';
+
+  const headers=getHeaders();
+  const opts={method:m,headers};
+  if(m==='POST'||m==='PUT'||m==='PATCH'){
+    const body=reqBody.value.trim();
+    if(body)opts.body=body;
+  }
+
+  const start=performance.now();
+  try{
+    const res=await fetch(u,opts);
+    const elapsed=((performance.now()-start)/1000).toFixed(2);
+    const ct=res.headers.get('content-type')||'';
+    let bodyText=await res.text();
+
+    // Status line
+    const statusClass=res.status<300?'green':res.status<400?'orange':'red';
+    const colorMap={green:'var(--green)',orange:'var(--orange)',red:'var(--red)'};
+    statusLine.innerHTML=`
+      <span class="method-badge tag-${m.toLowerCase()}">${m}</span>
+      <span style="color:${colorMap[statusClass]}">${res.status} ${res.statusText}</span>
+      <span style="color:var(--text2);font-weight:400;font-size:13px">${elapsed}s</span>
+    `;
+
+    // Response headers
+    let hText='';
+    res.headers.forEach((v,k)=>{hText+=`${k}: ${v}\n`});
+    respHeaders.textContent=hText||'(no headers)';
+
+    // Response body
+    try{
+      if(ct.includes('application/json')){
+        const parsed=JSON.parse(bodyText);
+        respBody.textContent=JSON.stringify(parsed,null,2);
+        respBody.classList.add('language-json');
+      } else {
+        respBody.textContent=bodyText;
+      }
+    }catch(e){
+      respBody.textContent=bodyText;
+    }
+
+    responseCard.style.display='block';
+    addHistory(m,u,res.status);
+  }catch(err){
+    statusLine.innerHTML=`
+      <span style="color:var(--red);font-weight:700">Network Error</span>
+      <span style="color:var(--text2);font-size:13px">${err.message}</span>
+    `;
+    respHeaders.textContent='';
+    respBody.textContent='';
+    responseCard.style.display='block';
+    addHistory(m,u,'ERR');
+    toast('Request failed: '+err.message,'error');
+  }finally{
+    sendBtn.disabled=false;
+    sendBtn.textContent='Send';
+  }
+}
+
+// Init
+renderHistory();
+</script>
+</body>
+</html>

@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WebSocket Studio — WebSocket Client & Message Inspector</title>
+<meta name="description" content="Connect to WebSocket servers, send messages, and inspect responses in real-time. Built-in mock server for offline testing. JSON auto-formatting. $4 lifetime access.">
+<meta property="og:title" content="WebSocket Studio — WebSocket Client & Message Inspector">
+<meta property="og:description" content="Professional WebSocket debugging tool. Inspect, send, and analyze WebSocket messages with an elegant dark-themed interface.">
+<meta property="og:type" content="website">
+<style>
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #21262d;
+  --bg-hover: #1c2128;
+  --border: #30363d;
+  --border-focus: #58a6ff;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #484f58;
+  --blue: #58a6ff;
+  --blue-bg: rgba(56,139,253,0.15);
+  --green: #3fb950;
+  --green-bg: rgba(63,185,80,0.15);
+  --red: #f85149;
+  --red-bg: rgba(248,81,73,0.15);
+  --yellow: #d29922;
+  --yellow-bg: rgba(210,153,34,0.1);
+  --orange: #db6d28;
+  --font: 'JetBrains Mono', 'Fira Code', 'Consolas', 'Courier New', monospace;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --transition: 180ms ease;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg-primary); color: var(--text-primary);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-size: 14px; line-height: 1.5;
+  display: flex; flex-direction: column;
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+::selection { background: var(--blue); color: #fff; }
+
+.app { display: flex; flex-direction: column; height: 100vh; max-height: 100vh; }
+
+/* ── Top Bar ── */
+.top-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.logo { display: flex; align-items: center; gap: 10px; }
+.logo-icon {
+  width: 28px; height: 28px; border-radius: 6px;
+  background: linear-gradient(135deg, var(--blue), #1f6feb);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 15px; color: #fff; font-weight: 700;
+  font-family: var(--font); flex-shrink: 0;
+}
+.logo-text { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; }
+.logo-badge {
+  font-size: 10px; padding: 1px 7px; border-radius: 10px;
+  background: var(--yellow-bg); color: var(--yellow);
+  font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.top-actions { display: flex; gap: 6px; }
+.btn-icon {
+  background: transparent; border: 1px solid var(--border); color: var(--text-secondary);
+  padding: 5px 10px; border-radius: var(--radius-sm); cursor: pointer;
+  font-size: 12px; font-family: inherit; transition: var(--transition);
+  display: flex; align-items: center; gap: 4px;
+}
+.btn-icon:hover { background: var(--bg-hover); color: var(--text-primary); border-color: var(--text-muted); }
+
+/* ── Connection Panel ── */
+.connection-panel {
+  padding: 10px 16px; background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border); flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 8px;
+}
+.conn-row { display: flex; align-items: center; gap: 8px; }
+.conn-input-wrap { flex: 1; position: relative; }
+.conn-input {
+  width: 100%; padding: 7px 12px; background: var(--bg-primary);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-family: var(--font); font-size: 13px;
+  outline: none; transition: var(--transition);
+}
+.conn-input:focus { border-color: var(--border-focus); }
+.conn-input::placeholder { color: var(--text-muted); }
+
+.mock-toggle {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text-secondary); cursor: pointer;
+  user-select: none; white-space: nowrap; padding: 4px 8px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--bg-primary); transition: var(--transition);
+}
+.mock-toggle:hover { border-color: var(--text-muted); }
+.mock-toggle input { display: none; }
+.mock-toggle .switch {
+  width: 32px; height: 18px; background: var(--bg-tertiary);
+  border-radius: 9px; position: relative; transition: var(--transition);
+  flex-shrink: 0;
+}
+.mock-toggle .switch::after {
+  content: ''; position: absolute; top: 3px; left: 3px;
+  width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted);
+  transition: var(--transition);
+}
+.mock-toggle input:checked + .switch { background: var(--blue); }
+.mock-toggle input:checked + .switch::after { left: 17px; background: #fff; }
+.mock-toggle .mock-label { font-weight: 600; }
+.mock-toggle input:checked ~ .mock-label { color: var(--blue); }
+
+.btn-connect {
+  padding: 7px 16px; border: none; border-radius: var(--radius-sm);
+  font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: var(--transition); white-space: nowrap;
+  background: var(--green); color: #fff;
+}
+.btn-connect:hover { filter: brightness(1.15); }
+.btn-connect.disconnect { background: var(--red); }
+.btn-connect.disconnect:hover { filter: brightness(1.15); }
+.btn-connect:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+
+.status-row { display: flex; align-items: center; gap: 12px; font-size: 12px; }
+.status-indicator { display: flex; align-items: center; gap: 6px; }
+.status-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--text-muted); flex-shrink: 0;
+  transition: var(--transition);
+}
+.status-dot.connected { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-dot.disconnected { background: var(--text-muted); }
+.status-dot.connecting { background: var(--yellow); animation: pulse 1s ease infinite; }
+.status-dot.error { background: var(--red); }
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+.status-text { color: var(--text-secondary); }
+.status-text.connected { color: var(--green); }
+.status-text.error { color: var(--red); }
+.status-text.connecting { color: var(--yellow); }
+.uptime { color: var(--text-muted); }
+.uptime.visible { color: var(--text-secondary); }
+.mock-badge {
+  font-size: 10px; padding: 1px 6px; border-radius: 3px;
+  background: var(--yellow-bg); color: var(--yellow);
+  font-weight: 600; text-transform: uppercase; display: none;
+}
+.mock-badge.visible { display: inline; }
+
+/* ── Message Log ── */
+.message-log {
+  flex: 1; overflow-y: auto; padding: 12px 16px;
+  display: flex; flex-direction: column; gap: 4px;
+  background: var(--bg-primary);
+}
+.empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex: 1; color: var(--text-muted); text-align: center; padding: 40px; gap: 8px;
+}
+.empty-state .icon { font-size: 32px; opacity: 0.5; }
+.empty-state .title { color: var(--text-secondary); font-size: 15px; font-weight: 600; }
+.empty-state .subtitle { font-size: 12px; max-width: 400px; line-height: 1.6; }
+
+.msg {
+  display: flex; flex-direction: column; max-width: 85%;
+  animation: msgIn 200ms ease;
+}
+@keyframes msgIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+.msg.sent { align-self: flex-end; }
+.msg.received { align-self: flex-start; }
+.msg.system { align-self: center; max-width: 100%; }
+.msg.error { align-self: center; max-width: 100%; }
+
+.msg-header {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 10px; color: var(--text-muted); padding: 0 4px; margin-bottom: 2px;
+}
+.msg.sent .msg-header { flex-direction: row-reverse; }
+.msg-time { font-family: var(--font); }
+.msg-type {
+  font-size: 9px; padding: 0 5px; border-radius: 3px;
+  text-transform: uppercase; font-weight: 600; letter-spacing: 0.3px;
+}
+.msg-type.text { background: var(--blue-bg); color: var(--blue); }
+.msg-type.json { background: var(--yellow-bg); color: var(--yellow); }
+.msg-type.binary { background: var(--orange); color: #fff; }
+.msg-type.system { background: var(--bg-tertiary); color: var(--text-secondary); }
+.msg-type.error { background: var(--red-bg); color: var(--red); }
+.msg-size { font-family: var(--font); }
+.msg-copy {
+  cursor: pointer; opacity: 0; transition: var(--transition);
+  background: none; border: none; color: var(--text-muted);
+  font-size: 11px; font-family: inherit; padding: 0 2px;
+}
+.msg:hover .msg-copy { opacity: 1; }
+.msg-copy:hover { color: var(--text-primary); }
+
+.msg-body {
+  padding: 7px 10px; border-radius: var(--radius);
+  font-family: var(--font); font-size: 13px; line-height: 1.5;
+  word-break: break-word; white-space: pre-wrap; overflow-wrap: break-word;
+}
+.msg.sent .msg-body {
+  background: var(--blue-bg); border: 1px solid rgba(56,139,253,0.25);
+  border-bottom-right-radius: 3px;
+}
+.msg.received .msg-body {
+  background: var(--green-bg); border: 1px solid rgba(63,185,80,0.2);
+  border-bottom-left-radius: 3px;
+}
+.msg.system .msg-body {
+  background: var(--bg-tertiary); border: 1px solid var(--border);
+  font-size: 12px; color: var(--text-secondary); text-align: center;
+  border-radius: 4px; padding: 4px 12px;
+}
+.msg.error .msg-body {
+  background: var(--red-bg); border: 1px solid rgba(248,81,73,0.25);
+  font-size: 12px; text-align: center; border-radius: 4px; padding: 4px 12px;
+}
+
+/* ── JSON Tree ── */
+.json-tree { font-family: var(--font); font-size: 13px; line-height: 1.6; white-space: nowrap; }
+.json-toggle {
+  display: inline-block; cursor: pointer; user-select: none;
+  width: 14px; text-align: center; color: var(--text-muted);
+  transition: transform 150ms; font-size: 10px;
+}
+.json-toggle.expanded { transform: rotate(90deg); }
+.json-toggle:hover { color: var(--text-primary); }
+.json-key { color: var(--blue); }
+.json-string { color: #a5d6ff; }
+.json-number { color: #79c0ff; }
+.json-boolean { color: #ffa657; }
+.json-null { color: var(--text-muted); font-style: italic; }
+.json-bracket { color: var(--text-secondary); }
+.json-comma { color: var(--text-muted); }
+.json-collapsed { color: var(--text-muted); font-size: 12px; }
+.json-children { display: inline; }
+.json-children.hidden { display: none; }
+.json-line { display: block; padding-left: 20px; }
+
+/* ── Input Area ── */
+.input-area {
+  padding: 8px 16px; background: var(--bg-secondary);
+  border-top: 1px solid var(--border); flex-shrink: 0;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.input-row { display: flex; gap: 8px; align-items: flex-end; }
+.input-row textarea {
+  flex: 1; resize: none; padding: 8px 12px; background: var(--bg-primary);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text-primary); font-family: var(--font); font-size: 13px;
+  outline: none; transition: var(--transition); min-height: 36px; max-height: 120px;
+  line-height: 1.5;
+}
+.input-row textarea:focus { border-color: var(--border-focus); }
+.input-row textarea::placeholder { color: var(--text-muted); }
+.input-row textarea:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-send {
+  padding: 8px 18px; border: none; border-radius: var(--radius-sm);
+  background: var(--blue); color: #fff; font-family: inherit;
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  transition: var(--transition); white-space: nowrap; height: 36px;
+}
+.btn-send:hover { filter: brightness(1.15); }
+.btn-send:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+.footer-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; color: var(--text-muted);
+}
+.footer-stats { display: flex; gap: 14px; }
+.footer-stats span { display: flex; align-items: center; gap: 4px; }
+.footer-actions { display: flex; gap: 6px; }
+.footer-actions .btn-icon { font-size: 11px; padding: 3px 8px; }
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .top-bar { padding: 8px 12px; flex-wrap: wrap; gap: 6px; }
+  .connection-panel { padding: 8px 12px; }
+  .conn-row { flex-wrap: wrap; }
+  .conn-input-wrap { min-width: 100%; order: -1; }
+  .mock-toggle { font-size: 11px; }
+  .message-log { padding: 8px 12px; }
+  .msg { max-width: 95%; }
+  .input-area { padding: 6px 12px; }
+  .footer-bar { flex-wrap: wrap; gap: 4px; }
+  .logo-text { font-size: 14px; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Top Bar -->
+  <div class="top-bar">
+    <div class="logo">
+      <div class="logo-icon">WS</div>
+      <span class="logo-text">WebSocket Studio</span>
+      <span class="logo-badge">v1.0</span>
+    </div>
+    <div class="top-actions">
+      <button class="btn-icon" id="btnExport" title="Export message log">Export</button>
+      <button class="btn-icon" id="btnClearLog" title="Clear message log">Clear Log</button>
+    </div>
+  </div>
+
+  <!-- Connection Panel -->
+  <div class="connection-panel">
+    <div class="conn-row">
+      <div class="conn-input-wrap">
+        <input class="conn-input" id="urlInput" type="text" placeholder="wss://echo.websocket.org" spellcheck="false" autocomplete="off" list="urlHistory">
+        <datalist id="urlHistory"></datalist>
+      </div>
+      <label class="mock-toggle" id="mockToggleLabel">
+        <input type="checkbox" id="mockToggle" checked>
+        <span class="switch"></span>
+        <span class="mock-label">Mock</span>
+      </label>
+      <button class="btn-connect" id="btnConnect">Connect</button>
+    </div>
+    <div class="status-row">
+      <div class="status-indicator">
+        <span class="status-dot disconnected" id="statusDot"></span>
+        <span class="status-text" id="statusText">Disconnected</span>
+        <span class="mock-badge" id="mockBadge">Mock</span>
+      </div>
+      <span class="uptime" id="uptimeDisplay"></span>
+    </div>
+  </div>
+
+  <!-- Message Log -->
+  <div class="message-log" id="messageLog">
+    <div class="empty-state" id="emptyState">
+      <div class="icon">&#x2194;</div>
+      <div class="title">No Messages Yet</div>
+      <div class="subtitle">Enter a WebSocket URL and click Connect to start inspecting messages. Mock mode is enabled by default for offline testing.</div>
+    </div>
+  </div>
+
+  <!-- Input Area -->
+  <div class="input-area">
+    <div class="input-row">
+      <textarea id="msgInput" placeholder="Type a message... (Enter to send, Shift+Enter for newline)" rows="1" disabled></textarea>
+      <button class="btn-send" id="btnSend" disabled>Send</button>
+    </div>
+    <div class="footer-bar">
+      <div class="footer-stats">
+        <span id="msgCount">Messages: 0</span>
+        <span id="totalSize">Size: 0 B</span>
+      </div>
+      <div class="footer-actions">
+        <button class="btn-icon" id="btnExportFooter">Export JSON</button>
+        <button class="btn-icon" id="btnExportText">Export Text</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ── Mock WebSocket Server ── */
+class MockWebSocket {
+  constructor(url) {
+    this.url = url;
+    this.readyState = 0; /* CONNECTING */
+    this.onopen = null;
+    this.onclose = null;
+    this.onmessage = null;
+    this.onerror = null;
+    this._closed = false;
+    this._startTime = Date.now();
+
+    setTimeout(() => {
+      if (this._closed) return;
+      this.readyState = 1; /* OPEN */
+      if (typeof this.onopen === 'function') {
+        this.onopen({ target: this, type: 'open' });
+      }
+      this._hbTimer = setInterval(() => {
+        if (this._closed) return;
+        const data = JSON.stringify({
+          type: 'heartbeat',
+          timestamp: new Date().toISOString(),
+          uptime: Math.floor((Date.now() - this._startTime) / 1000),
+          message: 'Server heartbeat — connection alive'
+        });
+        this._dispatch({ data: data, type: 'message' });
+      }, 30000);
+    }, 600);
+  }
+
+  send(data) {
+    if (this._closed || this.readyState !== 1) return;
+    const raw = typeof data === 'string' ? data : String(data);
+    const trimmed = raw.trim();
+
+    setTimeout(() => {
+      if (this._closed) return;
+
+      const lower = trimmed.toLowerCase();
+      if (lower === 'ping') {
+        this._dispatch({ data: 'pong', type: 'message' });
+      } else if (lower === 'time') {
+        this._dispatch({
+          data: JSON.stringify({
+            type: 'time_response',
+            serverTime: new Date().toISOString(),
+            unixMs: Date.now(),
+            timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+          }),
+          type: 'message'
+        });
+      } else if (lower === 'help') {
+        this._dispatch({
+          data: JSON.stringify({
+            type: 'help',
+            commands: ['ping', 'time', 'help', 'echo <message>'],
+            description: 'Mock WebSocket Server — sends heartbeat every 30s'
+          }),
+          type: 'message'
+        });
+      } else {
+        try {
+          const parsed = JSON.parse(trimmed);
+          this._dispatch({
+            data: JSON.stringify({ type: 'echo', data: parsed, echoedAt: new Date().toISOString() }),
+            type: 'message'
+          });
+        } catch {
+          this._dispatch({ data: 'Echo: ' + raw, type: 'message' });
+        }
+      }
+    }, 150 + Math.random() * 200);
+  }
+
+  close() {
+    if (this._closed) return;
+    this._closed = true;
+    this.readyState = 3; /* CLOSED */
+    if (this._hbTimer) clearInterval(this._hbTimer);
+    if (typeof this.onclose === 'function') {
+      this.onclose({ code: 1000, reason: 'Client closed', wasClean: true, type: 'close' });
+    }
+  }
+
+  _dispatch(event) {
+    if (this._closed) return;
+    if (typeof this.onmessage === 'function') {
+      this.onmessage(event);
+    }
+  }
+}
+
+/* ── Main App ── */
+const App = {
+  /* state */
+  ws: null,
+  messages: [],
+  isConnected: false,
+  isMockMode: true,
+  connectTime: null,
+  msgIdCounter: 0,
+  uptimeTimer: null,
+  savedUrls: [],
+
+  /* DOM refs */
+  el: {},
+
+  init() {
+    this.el = {
+      app: document.getElementById('app'),
+      urlInput: document.getElementById('urlInput'),
+      urlHistory: document.getElementById('urlHistory'),
+      mockToggle: document.getElementById('mockToggle'),
+      btnConnect: document.getElementById('btnConnect'),
+      statusDot: document.getElementById('statusDot'),
+      statusText: document.getElementById('statusText'),
+      mockBadge: document.getElementById('mockBadge'),
+      uptimeDisplay: document.getElementById('uptimeDisplay'),
+      messageLog: document.getElementById('messageLog'),
+      emptyState: document.getElementById('emptyState'),
+      msgInput: document.getElementById('msgInput'),
+      btnSend: document.getElementById('btnSend'),
+      msgCount: document.getElementById('msgCount'),
+      totalSize: document.getElementById('totalSize'),
+      btnClearLog: document.getElementById('btnClearLog'),
+      btnExport: document.getElementById('btnExport'),
+      btnExportFooter: document.getElementById('btnExportFooter'),
+      btnExportText: document.getElementById('btnExportText'),
+    };
+
+    this.loadSavedUrls();
+    this.bindEvents();
+    this.updateUI();
+    this.adjustTextarea();
+  },
+
+  bindEvents() {
+    this.el.btnConnect.addEventListener('click', () => this.toggleConnection());
+    this.el.mockToggle.addEventListener('change', () => {
+      if (this.isConnected) {
+        this.disconnect();
+      }
+      this.isMockMode = this.el.mockToggle.checked;
+      this.updateUI();
+    });
+    this.el.btnSend.addEventListener('click', () => this.sendMessage());
+    this.el.msgInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        this.sendMessage();
+      }
+    });
+    this.el.msgInput.addEventListener('input', () => {
+      this.el.btnSend.disabled = !this.el.msgInput.value.trim() || !this.isConnected;
+    });
+    this.el.btnClearLog.addEventListener('click', () => this.clearLog());
+    this.el.btnExport.addEventListener('click', () => this.exportJSON());
+    this.el.btnExportFooter.addEventListener('click', () => this.exportJSON());
+    this.el.btnExportText.addEventListener('click', () => this.exportText());
+
+    /* auto-resize textarea */
+    this.el.msgInput.addEventListener('input', () => this.adjustTextarea());
+
+    /* Enter to connect on url input */
+    this.el.urlInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); this.toggleConnection(); }
+    });
+  },
+
+  adjustTextarea() {
+    const ta = this.el.msgInput;
+    ta.style.height = 'auto';
+    ta.style.height = Math.min(ta.scrollHeight, 120) + 'px';
+  },
+
+  toggleConnection() {
+    if (this.isConnected) {
+      this.disconnect();
+    } else {
+      this.connect();
+    }
+  },
+
+  connect() {
+    const url = this.el.urlInput.value.trim();
+    if (!url && !this.isMockMode) {
+      this.addSystemMessage('Please enter a WebSocket URL.');
+      return;
+    }
+
+    this.setStatus('connecting');
+    this.el.btnConnect.disabled = true;
+    this.el.btnConnect.textContent = 'Connecting...';
+
+    if (this.isMockMode) {
+      this.connectMock(url || 'mock://local');
+    } else {
+      this.connectReal(url);
+    }
+  },
+
+  connectMock(url) {
+    this.ws = new MockWebSocket(url);
+    this.ws.onopen = (e) => {
+      this.isConnected = true;
+      this.connectTime = Date.now();
+      this.setStatus('connected');
+      this.el.btnConnect.textContent = 'Disconnect';
+      this.el.btnConnect.disabled = false;
+      this.el.btnConnect.classList.add('disconnect');
+      this.enableInput(true);
+      this.el.mockBadge.classList.add('visible');
+      this.addSystemMessage('Connected to Mock WebSocket Server');
+      this.addSystemMessage('Try sending: "ping", "time", "help", or any message (will be echoed)');
+      this.startUptime();
+      this.saveUrl(url);
+    };
+    this.ws.onclose = (e) => {
+      this.handleDisconnect();
+    };
+    this.ws.onerror = (e) => {
+      if (!this.isConnected) {
+        this.setStatus('error');
+        this.el.btnConnect.textContent = 'Connect';
+        this.el.btnConnect.disabled = false;
+        this.addErrorMessage('Mock connection failed. Please try again.');
+      }
+    };
+    this.ws.onmessage = (e) => {
+      this.handleMessage(e.data, 'received');
+    };
+  },
+
+  connectReal(url) {
+    try {
+      this.ws = new WebSocket(url);
+    } catch (err) {
+      this.setStatus('error');
+      this.el.btnConnect.textContent = 'Connect';
+      this.el.btnConnect.disabled = false;
+      this.addErrorMessage('Invalid WebSocket URL: ' + err.message);
+      return;
+    }
+
+    this.ws.onopen = (e) => {
+      this.isConnected = true;
+      this.connectTime = Date.now();
+      this.setStatus('connected');
+      this.el.btnConnect.textContent = 'Disconnect';
+      this.el.btnConnect.disabled = false;
+      this.el.btnConnect.classList.add('disconnect');
+      this.enableInput(true);
+      this.addSystemMessage('Connected to ' + url);
+      this.startUptime();
+      this.saveUrl(url);
+    };
+    this.ws.onclose = (e) => {
+      const reason = e.reason ? ' (' + e.reason + ')' : '';
+      this.addSystemMessage('Disconnected from server' + reason + ' [code=' + e.code + ']');
+      this.handleDisconnect();
+    };
+    this.ws.onerror = () => {
+      if (!this.isConnected) {
+        this.setStatus('error');
+        this.el.btnConnect.textContent = 'Connect';
+        this.el.btnConnect.disabled = false;
+        this.addErrorMessage('Connection failed. Check the URL and try again.');
+      }
+    };
+    this.ws.onmessage = (e) => {
+      this.handleMessage(e.data, 'received');
+    };
+  },
+
+  disconnect() {
+    if (this.ws) {
+      if (this.isMockMode) {
+        /* MockWebSocket calls onclose synchronously, so handleDisconnect
+           fires inside ws.close(). Just call close, no follow-up needed. */
+        try { this.ws.close(); } catch(e) {}
+      } else {
+        /* Real WebSocket fires onclose asynchronously; close triggers cleanup. */
+        try { this.ws.close(); } catch(e) {}
+        /* also clear ref now — handleDisconnect will no-op if already cleaned */
+        this.ws = null;
+        this.handleDisconnect();
+      }
+    } else {
+      this.handleDisconnect();
+    }
+  },
+
+  handleDisconnect() {
+    if (!this.isConnected && this.ws === null) return;
+    this.isConnected = false;
+    this.connectTime = null;
+    this.ws = null;
+    this.setStatus('disconnected');
+    this.el.btnConnect.textContent = 'Connect';
+    this.el.btnConnect.classList.remove('disconnect');
+    this.el.btnConnect.disabled = false;
+    this.enableInput(false);
+    this.el.mockBadge.classList.remove('visible');
+    this.stopUptime();
+  },
+
+  sendMessage() {
+    const text = this.el.msgInput.value;
+    if (!text.trim() || !this.isConnected || !this.ws) return;
+
+    try {
+      this.ws.send(text);
+      this.handleMessage(text, 'sent');
+    } catch (err) {
+      this.addErrorMessage('Failed to send: ' + err.message);
+    }
+
+    this.el.msgInput.value = '';
+    this.el.btnSend.disabled = true;
+    this.adjustTextarea();
+  },
+
+  handleMessage(data, direction) {
+    const id = ++this.msgIdCounter;
+    const timestamp = new Date();
+    const raw = typeof data === 'string' ? data : '';
+
+    let contentType = 'text';
+    let displayContent = raw;
+
+    if (typeof data === 'object' && data instanceof Blob) {
+      contentType = 'binary';
+      displayContent = '[Binary: ' + data.size + ' bytes]';
+    } else if (typeof data === 'object' && data instanceof ArrayBuffer) {
+      contentType = 'binary';
+      displayContent = '[Binary: ' + data.byteLength + ' bytes]';
+    } else if (raw) {
+      try {
+        JSON.parse(raw);
+        contentType = 'json';
+      } catch(e) {}
+    }
+
+    const msg = {
+      id, direction, contentType, content: raw,
+      display: displayContent,
+      timestamp,
+      size: raw.length
+    };
+
+    this.messages.push(msg);
+    this.renderMessage(msg);
+    this.updateStats();
+    this.autoScroll();
+  },
+
+  renderMessage(msg) {
+    this.hideEmptyState();
+
+    const el = document.createElement('div');
+    el.className = 'msg ' + msg.direction;
+    el.dataset.id = msg.id;
+
+    /* header */
+    const header = document.createElement('div');
+    header.className = 'msg-header';
+
+    const time = document.createElement('span');
+    time.className = 'msg-time';
+    time.textContent = msg.timestamp.toLocaleTimeString('en-US', { hour12: false });
+
+    const type = document.createElement('span');
+    type.className = 'msg-type ' + msg.contentType;
+    type.textContent = msg.contentType;
+
+    const size = document.createElement('span');
+    size.className = 'msg-size';
+    size.textContent = App.formatBytes(msg.size);
+
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'msg-copy';
+    copyBtn.textContent = 'Copy';
+    copyBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      App.copyToClipboard(msg.content || msg.display);
+    });
+
+    header.appendChild(time);
+    header.appendChild(type);
+    header.appendChild(size);
+    header.appendChild(copyBtn);
+    el.appendChild(header);
+
+    /* body */
+    const body = document.createElement('div');
+    body.className = 'msg-body';
+
+    if (msg.contentType === 'json' && msg.content) {
+      const tree = this.buildJSONTree(msg.content, true);
+      body.appendChild(tree);
+    } else {
+      body.textContent = msg.display;
+    }
+
+    el.appendChild(body);
+    this.el.messageLog.appendChild(el);
+  },
+
+  buildJSONTree(raw, expandedDefault) {
+    let parsed;
+    try { parsed = JSON.parse(raw); } catch(e) { return document.createTextNode(raw); }
+
+    const root = document.createElement('span');
+    root.className = 'json-tree';
+    this._renderJSONValue(parsed, root, expandedDefault, 0);
+    return root;
+  },
+
+  _renderJSONValue(val, parent, expanded, depth) {
+    const t = typeof val;
+    if (val === null) {
+      const span = document.createElement('span');
+      span.className = 'json-null'; span.textContent = 'null';
+      parent.appendChild(span);
+    } else if (t === 'string') {
+      const span = document.createElement('span');
+      span.className = 'json-string';
+      span.textContent = JSON.stringify(val);
+      parent.appendChild(span);
+    } else if (t === 'number') {
+      const span = document.createElement('span');
+      span.className = 'json-number'; span.textContent = String(val);
+      parent.appendChild(span);
+    } else if (t === 'boolean') {
+      const span = document.createElement('span');
+      span.className = 'json-boolean'; span.textContent = String(val);
+      parent.appendChild(span);
+    } else if (t === 'object') {
+      const isArr = Array.isArray(val);
+      const keys = Object.keys(val);
+      const isEmpty = keys.length === 0;
+
+      if (isEmpty) {
+        const bracket = document.createElement('span');
+        bracket.className = 'json-bracket';
+        bracket.textContent = isArr ? '[]' : '{}';
+        parent.appendChild(bracket);
+        return;
+      }
+
+      if (depth > 0 && !expanded) {
+        const toggle = document.createElement('span');
+        toggle.className = 'json-toggle';
+        toggle.textContent = '▶';
+        parent.appendChild(toggle);
+
+        const bracket = document.createElement('span');
+        bracket.className = 'json-bracket';
+        bracket.textContent = isArr ? '[ ' : '{ ';
+        parent.appendChild(bracket);
+
+        const collapsed = document.createElement('span');
+        collapsed.className = 'json-collapsed';
+        collapsed.textContent = isArr ? keys.length + ' items' : keys.length + ' keys';
+        parent.appendChild(collapsed);
+
+        const bracket2 = document.createElement('span');
+        bracket2.className = 'json-bracket';
+        bracket2.textContent = isArr ? ' ]' : ' }';
+        parent.appendChild(bracket2);
+
+        return;
+      }
+
+      const toggle = document.createElement('span');
+      toggle.className = 'json-toggle expanded';
+      toggle.textContent = '▼';
+      parent.appendChild(toggle);
+
+      const bracket = document.createElement('span');
+      bracket.className = 'json-bracket';
+      bracket.textContent = isArr ? '[ ' : '{ ';
+      parent.appendChild(bracket);
+
+      const children = document.createElement('span');
+      children.className = 'json-children';
+      parent.appendChild(children);
+
+      const bracket2 = document.createElement('span');
+      bracket2.className = 'json-bracket';
+      bracket2.textContent = isArr ? ' ]' : ' }';
+      parent.appendChild(bracket2);
+
+      let built = false;
+
+      toggle.addEventListener('click', () => {
+        const isExpanded = toggle.classList.toggle('expanded');
+        toggle.textContent = isExpanded ? '▼' : '▶';
+        if (isExpanded && !built) {
+          children.textContent = '';
+          for (let i = 0; i < keys.length; i++) {
+            const k = keys[i];
+            const line = document.createElement('div');
+            line.className = 'json-line';
+
+            const keySpan = document.createElement('span');
+            keySpan.className = 'json-key';
+            keySpan.textContent = isArr ? '' : JSON.stringify(k) + ': ';
+            line.appendChild(keySpan);
+
+            this._renderJSONValue(val[k], line, false, depth + 1);
+
+            if (i < keys.length - 1) {
+              const comma = document.createElement('span');
+              comma.className = 'json-comma'; comma.textContent = ',';
+              line.appendChild(comma);
+            }
+
+            children.appendChild(line);
+          }
+          built = true;
+        } else if (!isExpanded) {
+          children.textContent = '';
+          built = false;
+        }
+      });
+
+      /* auto-expand first level */
+      if (depth === 0 && expanded) {
+        toggle.click();
+      }
+    }
+  },
+
+  addSystemMessage(text) {
+    const id = ++this.msgIdCounter;
+    const msg = {
+      id, direction: 'system', contentType: 'system',
+      content: text, display: text,
+      timestamp: new Date(), size: text.length
+    };
+    this.hideEmptyState();
+    const el = document.createElement('div');
+    el.className = 'msg system';
+    const body = document.createElement('div');
+    body.className = 'msg-body';
+    body.textContent = text;
+    el.appendChild(body);
+    this.el.messageLog.appendChild(el);
+    this.messages.push(msg);
+    this.autoScroll();
+  },
+
+  addErrorMessage(text) {
+    const id = ++this.msgIdCounter;
+    const msg = {
+      id, direction: 'error', contentType: 'error',
+      content: text, display: text,
+      timestamp: new Date(), size: text.length
+    };
+    this.hideEmptyState();
+    const el = document.createElement('div');
+    el.className = 'msg error';
+    const body = document.createElement('div');
+    body.className = 'msg-body';
+    body.textContent = text;
+    el.appendChild(body);
+    this.el.messageLog.appendChild(el);
+    this.messages.push(msg);
+    this.autoScroll();
+  },
+
+  hideEmptyState() {
+    if (this.el.emptyState.style.display !== 'none') {
+      this.el.emptyState.style.display = 'none';
+    }
+  },
+
+  clearLog() {
+    const msgs = this.el.messageLog.querySelectorAll('.msg');
+    msgs.forEach(el => el.remove());
+    this.messages = [];
+    this.msgIdCounter = 0;
+    this.el.emptyState.style.display = 'flex';
+    this.updateStats();
+  },
+
+  autoScroll() {
+    const el = this.el.messageLog;
+    const threshold = 60;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
+    if (nearBottom) {
+      requestAnimationFrame(() => {
+        el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      });
+    }
+  },
+
+  setStatus(state) {
+    this.el.statusDot.className = 'status-dot ' + state;
+    this.el.statusText.className = 'status-text ' + state;
+    const labels = {
+      connected: 'Connected',
+      disconnected: 'Disconnected',
+      connecting: 'Connecting...',
+      error: 'Connection Error'
+    };
+    this.el.statusText.textContent = labels[state] || state;
+  },
+
+  enableInput(enabled) {
+    this.el.msgInput.disabled = !enabled;
+    this.el.btnSend.disabled = !enabled || !this.el.msgInput.value.trim();
+    if (enabled) { this.el.msgInput.focus(); }
+  },
+
+  startUptime() {
+    this.stopUptime();
+    this.el.uptimeDisplay.classList.add('visible');
+    this.updateUptime();
+    this.uptimeTimer = setInterval(() => this.updateUptime(), 1000);
+  },
+
+  stopUptime() {
+    if (this.uptimeTimer) {
+      clearInterval(this.uptimeTimer);
+      this.uptimeTimer = null;
+    }
+    this.el.uptimeDisplay.classList.remove('visible');
+    this.el.uptimeDisplay.textContent = '';
+  },
+
+  updateUptime() {
+    if (!this.connectTime) {
+      this.el.uptimeDisplay.textContent = '';
+      return;
+    }
+    const elapsed = Math.floor((Date.now() - this.connectTime) / 1000);
+    const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+    const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
+    const s = String(elapsed % 60).padStart(2, '0');
+    this.el.uptimeDisplay.textContent = 'Uptime: ' + h + ':' + m + ':' + s;
+  },
+
+  updateStats() {
+    const count = this.messages.filter(m => m.direction === 'sent' || m.direction === 'received').length;
+    const totalBytes = this.messages.reduce((acc, m) => acc + (m.size || 0), 0);
+    this.el.msgCount.textContent = 'Messages: ' + count;
+    this.el.totalSize.textContent = 'Size: ' + this.formatBytes(totalBytes);
+  },
+
+  updateUI() {
+    const mockOn = this.el.mockToggle.checked;
+    this.el.urlInput.placeholder = mockOn ? 'mock://local (mock mode active)' : 'wss://echo.websocket.org';
+  },
+
+  /* ── localStorage ── */
+  loadSavedUrls() {
+    try {
+      const raw = localStorage.getItem('wsStudio_urlHistory');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          this.savedUrls = parsed;
+          const list = this.el.urlHistory;
+          list.innerHTML = '';
+          parsed.forEach(item => {
+            const opt = document.createElement('option');
+            opt.value = item.url || item;
+            list.appendChild(opt);
+          });
+        }
+      }
+    } catch(e) {}
+  },
+
+  saveUrl(url) {
+    if (!url) return;
+    const existing = this.savedUrls.findIndex(u => (u.url || u) === url);
+    if (existing >= 0) {
+      const entry = this.savedUrls[existing];
+      if (typeof entry === 'object') {
+        entry.lastUsed = Date.now();
+      }
+      this.savedUrls.splice(existing, 1);
+    }
+    this.savedUrls.unshift({ url, lastUsed: Date.now() });
+    if (this.savedUrls.length > 20) this.savedUrls.pop();
+    try {
+      localStorage.setItem('wsStudio_urlHistory', JSON.stringify(this.savedUrls));
+    } catch(e) {}
+    this.loadSavedUrls();
+  },
+
+  /* ── Export ── */
+  exportJSON() {
+    if (this.messages.length === 0) {
+      this.addSystemMessage('Nothing to export. Send or receive some messages first.');
+      return;
+    }
+    const data = {
+      exportedAt: new Date().toISOString(),
+      tool: 'WebSocket Studio',
+      url: this.el.urlInput.value.trim(),
+      mockMode: this.isMockMode,
+      totalMessages: this.messages.length,
+      messages: this.messages.map(m => ({
+        id: m.id,
+        direction: m.direction,
+        contentType: m.contentType,
+        content: m.contentType === 'binary' ? null : m.content,
+        timestamp: m.timestamp.toISOString(),
+        size: m.size
+      }))
+    };
+    this._download(JSON.stringify(data, null, 2), 'websocket-log.json', 'application/json');
+  },
+
+  exportText() {
+    if (this.messages.length === 0) {
+      this.addSystemMessage('Nothing to export. Send or receive some messages first.');
+      return;
+    }
+    const lines = [];
+    lines.push('=== WebSocket Studio Message Log ===');
+    lines.push('Exported: ' + new Date().toISOString());
+    lines.push('URL: ' + (this.el.urlInput.value.trim() || '(empty)'));
+    lines.push('Mock Mode: ' + this.isMockMode);
+    lines.push('');
+    this.messages.forEach(m => {
+      const time = m.timestamp.toLocaleTimeString('en-US', { hour12: false });
+      const dir = m.direction === 'sent' ? '>>>' : m.direction === 'received' ? '<<<' : '***';
+      const label = m.direction.toUpperCase();
+      lines.push('[' + time + '] ' + dir + ' ' + label + ' (' + m.contentType + ') ' + this.formatBytes(m.size));
+      if (m.content) {
+        lines.push(m.content);
+      } else if (m.display) {
+        lines.push(m.display);
+      }
+      lines.push('');
+    });
+    this._download(lines.join('\n'), 'websocket-log.txt', 'text/plain');
+  },
+
+  _download(content, filename, mimeType) {
+    const blob = new Blob([content], { type: mimeType + ';charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    this.addSystemMessage('Log exported as ' + filename);
+  },
+
+  copyToClipboard(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).catch(() => {});
+    } else {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch(e) {}
+      document.body.removeChild(ta);
+    }
+  },
+
+  formatBytes(bytes) {
+    if (bytes === 0) return '0 B';
+    const units = ['B', 'KB', 'MB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(1024));
+    const val = bytes / Math.pow(1024, i);
+    return (i === 0 ? val : val.toFixed(1)) + ' ' + units[i];
+  }
+};
+
+/* ── Boot ── */
+document.addEventListener('DOMContentLoaded', () => {
+  App.init();
+
+  /* Show initial info */
+  App.addSystemMessage('Welcome to WebSocket Studio');
+  App.addSystemMessage('Mock mode is active. Click Connect to start, or toggle Mock off to connect to a real WebSocket server.');
+});
+
+})();
+</script>
+</body>
+</html>

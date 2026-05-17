@@ -1,0 +1,2081 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DevToolbox - 开发者工具集合</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+<style>
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #1c2128;
+  --bg-hover: #21262d;
+  --bg-active: #1f2937;
+  --border: #30363d;
+  --border-focus: #58a6ff;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --accent: #58a6ff;
+  --accent-hover: #79c0ff;
+  --success: #3fb950;
+  --success-bg: rgba(63,185,80,0.1);
+  --danger: #f85149;
+  --danger-bg: rgba(248,81,73,0.1);
+  --warning: #d29922;
+  --warning-bg: rgba(210,153,34,0.1);
+  --sidebar-width: 260px;
+  --header-height: 48px;
+  --footer-height: 32px;
+  --radius: 6px;
+  --radius-lg: 10px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{height:100%;overflow:hidden;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,sans-serif;
+  background:var(--bg-primary);color:var(--text-primary);font-size:14px;line-height:1.5;
+}
+#app{display:flex;flex-direction:column;height:100vh;}
+
+/* Header */
+#header{
+  display:flex;align-items:center;justify-content:space-between;
+  height:var(--header-height);padding:0 16px;
+  background:var(--bg-secondary);border-bottom:1px solid var(--border);
+  -webkit-app-region:drag;
+}
+#header h1{font-size:16px;font-weight:600;}
+#header h1 span{color:var(--accent);}
+#header .version{font-size:11px;color:var(--text-muted);background:var(--bg-tertiary);padding:2px 8px;border-radius:10px;}
+
+/* Body */
+#body{display:flex;flex:1;overflow:hidden;}
+
+/* Sidebar */
+#sidebar{
+  width:var(--sidebar-width);min-width:var(--sidebar-width);
+  background:var(--bg-secondary);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+}
+.search-box{padding:10px 12px;border-bottom:1px solid var(--border);}
+.search-box input{
+  width:100%;padding:7px 10px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--bg-primary);color:var(--text-primary);font-size:13px;outline:none;
+  transition:border-color .15s;
+}
+.search-box input:focus{border-color:var(--border-focus);}
+.search-box input::placeholder{color:var(--text-muted);}
+
+#navList{flex:1;overflow-y:auto;padding:4px 0;}
+#navList::-webkit-scrollbar{width:6px;}
+#navList::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px;}
+#navList::-webkit-scrollbar-track{background:transparent;}
+
+.nav-category{
+  padding:10px 14px 4px;font-size:11px;font-weight:600;color:var(--text-muted);
+  text-transform:uppercase;letter-spacing:.8px;user-select:none;
+}
+
+.nav-item{
+  display:flex;align-items:center;gap:6px;
+  padding:7px 14px;cursor:pointer;color:var(--text-secondary);font-size:13px;
+  transition:all .12s;border-left:3px solid transparent;user-select:none;
+}
+.nav-item:hover{background:var(--bg-hover);color:var(--text-primary);}
+.nav-item.active{
+  background:var(--bg-active);color:var(--text-primary);
+  border-left-color:var(--accent);font-weight:500;
+}
+.nav-item .nav-icon{font-size:15px;width:20px;text-align:center;flex-shrink:0;}
+.nav-item .nav-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;}
+.nav-item .star-btn{
+  font-size:14px;cursor:pointer;color:var(--text-muted);flex-shrink:0;
+  transition:color .15s;padding:0 2px;
+}
+.nav-item .star-btn:hover{color:var(--warning);}
+.nav-item .star-btn.active{color:var(--warning);}
+.nav-empty{padding:24px 16px;text-align:center;color:var(--text-muted);font-size:13px;}
+
+/* Content */
+#content{flex:1;overflow-y:auto;padding:20px 24px;background:var(--bg-primary);}
+#content::-webkit-scrollbar{width:8px;}
+#content::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px;}
+#content::-webkit-scrollbar-track{background:transparent;}
+
+/* Tool Panel */
+.tool-panel{display:none;animation:fadeIn .15s ease;}
+.tool-panel.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+
+.tool-header{margin-bottom:16px;}
+.tool-header h2{font-size:20px;font-weight:600;margin-bottom:4px;}
+.tool-header .tool-desc{color:var(--text-secondary);font-size:13px;}
+
+.tool-body{display:flex;flex-direction:column;gap:12px;}
+.tool-body .input-section{display:flex;flex-direction:column;gap:6px;}
+.tool-body .label-row{display:flex;align-items:center;justify-content:space-between;}
+.tool-body .label-row label{font-size:12px;font-weight:500;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.5px;}
+.tool-body .label-row .char-count{font-size:11px;color:var(--text-muted);}
+
+textarea.code-input{
+  width:100%;min-height:150px;padding:12px;resize:vertical;
+  background:var(--bg-tertiary);color:var(--text-primary);
+  border:1px solid var(--border);border-radius:var(--radius);
+  font-family:'Cascadia Code','Fira Code','JetBrains Mono','Consolas','Courier New',monospace;
+  font-size:13px;line-height:1.5;tab-size:2;outline:none;
+  transition:border-color .15s;
+}
+textarea.code-input:focus{border-color:var(--border-focus);}
+textarea.code-input.small{min-height:80px;}
+textarea.code-input.tall{min-height:200px;}
+textarea.code-input.short{min-height:60px;}
+
+.output-area{
+  width:100%;min-height:100px;padding:12px;
+  background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);
+  font-family:'Cascadia Code','Fira Code','JetBrains Mono','Consolas','Courier New',monospace;
+  font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-all;
+  position:relative;overflow:auto;max-height:400px;
+}
+.output-area .empty-hint{color:var(--text-muted);font-style:italic;font-family:inherit;}
+
+.action-bar{display:flex;gap:8px;flex-wrap:wrap;}
+.btn{
+  padding:7px 16px;border:1px solid var(--border);border-radius:var(--radius);
+  background:var(--bg-tertiary);color:var(--text-primary);
+  font-size:13px;font-weight:500;cursor:pointer;
+  transition:all .12s;display:inline-flex;align-items:center;gap:6px;
+  white-space:nowrap;
+}
+.btn:hover{background:var(--bg-hover);border-color:var(--text-muted);}
+.btn:active{transform:scale(.97);}
+.btn-primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+.btn-primary:hover{background:var(--accent-hover);}
+.btn-success{background:var(--success);color:#fff;border-color:var(--success);}
+.btn-danger{background:var(--danger);color:#fff;border-color:var(--danger);}
+.btn-sm{padding:4px 10px;font-size:12px;}
+.btn-icon{padding:5px 8px;font-size:14px;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+
+.error-msg{color:var(--danger);font-size:13px;padding:8px 12px;background:var(--danger-bg);border:1px solid rgba(248,81,73,.2);border-radius:var(--radius);display:none;}
+.success-msg{color:var(--success);font-size:13px;padding:8px 12px;background:var(--success-bg);border:1px solid rgba(63,185,80,.2);border-radius:var(--radius);display:none;}
+.warning-msg{color:var(--warning);font-size:13px;padding:8px 12px;background:var(--warning-bg);border:1px solid rgba(210,153,34,.2);border-radius:var(--radius);display:none;}
+
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+@media(max-width:900px){.two-col{grid-template-columns:1fr;}}
+
+.preview-box{
+  background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);
+  padding:16px;min-height:100px;max-height:500px;overflow:auto;
+}
+.preview-box h1,.preview-box h2,.preview-box h3,.preview-box h4{margin:.5em 0 .3em;}
+.preview-box p{margin:.5em 0;}
+.preview-box code{background:var(--bg-primary);padding:2px 6px;border-radius:3px;font-size:.9em;}
+.preview-box pre{background:var(--bg-primary);padding:12px;border-radius:var(--radius);overflow-x:auto;margin:.5em 0;}
+.preview-box pre code{background:transparent;padding:0;border-radius:0;}
+.preview-box table{border-collapse:collapse;width:100%;margin:.5em 0;}
+.preview-box th,.preview-box td{border:1px solid var(--border);padding:6px 10px;text-align:left;}
+.preview-box th{background:var(--bg-secondary);}
+.preview-box blockquote{border-left:3px solid var(--accent);padding:4px 12px;margin:.5em 0;color:var(--text-secondary);}
+.preview-box img{max-width:100%;}
+.preview-box ul,.preview-box ol{padding-left:24px;}
+
+.color-preview{
+  width:40px;height:40px;border-radius:var(--radius);border:2px solid var(--border);
+  flex-shrink:0;display:inline-block;vertical-align:middle;
+}
+.color-swatches{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.color-swatch{width:36px;height:36px;border-radius:var(--radius);border:1px solid var(--border);cursor:pointer;transition:transform .12s;}
+.color-swatch:hover{transform:scale(1.15);}
+
+.diff-view{font-family:monospace;font-size:13px;line-height:1.6;}
+.diff-line{padding:1px 8px;white-space:pre-wrap;}
+.diff-added{background:rgba(63,185,80,.15);color:var(--success);}
+.diff-removed{background:rgba(248,81,73,.15);color:var(--danger);}
+.diff-header{background:var(--bg-secondary);color:var(--text-muted);font-weight:500;padding:2px 8px;}
+
+.hash-row{display:flex;gap:8px;align-items:flex-start;margin-bottom:8px;}
+.hash-row .hash-label{min-width:85px;font-size:12px;font-weight:500;color:var(--text-secondary);padding-top:8px;flex-shrink:0;}
+.hash-row .hash-value{
+  flex:1;padding:8px 12px;background:var(--bg-tertiary);border:1px solid var(--border);
+  border-radius:var(--radius);font-family:monospace;font-size:12px;word-break:break-all;
+  position:relative;
+}
+.hash-row .hash-value .copy-hash-btn{
+  position:absolute;top:4px;right:4px;padding:2px 6px;font-size:10px;
+  background:var(--bg-secondary);border:1px solid var(--border);border-radius:3px;
+  color:var(--text-muted);cursor:pointer;opacity:0;transition:opacity .15s;
+}
+.hash-row .hash-value:hover .copy-hash-btn{opacity:1;}
+
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;}
+.stat-card{
+  background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 16px;text-align:center;
+}
+.stat-card .stat-value{font-size:22px;font-weight:700;color:var(--accent);}
+.stat-card .stat-label{font-size:12px;color:var(--text-muted);margin-top:2px;}
+
+.qr-container{display:flex;justify-content:center;align-items:center;padding:20px;}
+.qr-container img{image-rendering:pixelated;border:8px solid #fff;border-radius:var(--radius);}
+
+/* Footer */
+#footer{
+  display:flex;align-items:center;justify-content:space-between;
+  height:var(--footer-height);padding:0 16px;
+  background:var(--bg-secondary);border-top:1px solid var(--border);
+  font-size:11px;color:var(--text-muted);
+}
+
+/* Toast */
+.toast{
+  position:fixed;bottom:60px;left:50%;transform:translateX(-50%);
+  background:var(--bg-tertiary);color:var(--text-primary);
+  padding:8px 20px;border-radius:20px;border:1px solid var(--border);
+  font-size:13px;z-index:999;opacity:0;transition:opacity .25s;
+  pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.4);
+}
+.toast.show{opacity:1;}
+
+/* Options row */
+.options-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+.options-row label{font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:6px;}
+.options-row select,.options-row input[type=number]{
+  padding:4px 8px;background:var(--bg-tertiary);border:1px solid var(--border);
+  border-radius:var(--radius);color:var(--text-primary);font-size:13px;outline:none;
+}
+.options-row select:focus,.options-row input[type=number]:focus{border-color:var(--border-focus);}
+
+/* Inline copy button on output */
+.output-wrap{position:relative;}
+.copy-btn{
+  position:absolute;top:6px;right:6px;padding:3px 8px;font-size:11px;
+  background:var(--bg-secondary);border:1px solid var(--border);border-radius:4px;
+  color:var(--text-muted);cursor:pointer;opacity:0;transition:opacity .15s;
+}
+.output-wrap:hover .copy-btn{opacity:1;}
+
+/* URL Parser */
+.url-parse-result{margin-top:8px;}
+.url-field{display:flex;padding:6px 10px;font-size:13px;border-bottom:1px solid var(--border);}
+.url-field:last-child{border-bottom:none;}
+.url-field .url-key{min-width:100px;color:var(--text-secondary);font-weight:500;flex-shrink:0;}
+.url-field .url-val{color:var(--text-primary);word-break:break-all;}
+.url-params-table{width:100%;border-collapse:collapse;margin-top:4px;font-size:13px;}
+.url-params-table th,.url-params-table td{border:1px solid var(--border);padding:5px 10px;text-align:left;}
+.url-params-table th{background:var(--bg-secondary);color:var(--text-secondary);font-weight:500;}
+
+/* Password Generator */
+.pw-strength-bar{height:6px;border-radius:3px;background:var(--bg-primary);margin-top:6px;overflow:hidden;}
+.pw-strength-bar .pw-fill{height:100%;border-radius:3px;transition:width .3s,background .3s;}
+
+/* Number Base */
+.base-grid{display:grid;gap:8px;}
+.base-row{display:flex;align-items:center;gap:10px;padding:6px 10px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);}
+.base-row .base-label{font-size:12px;font-weight:500;color:var(--text-secondary);min-width:50px;}
+.base-row .base-value{font-family:monospace;font-size:14px;word-break:break-all;color:var(--text-primary);}
+
+/* Case converter result */
+.case-result-row{display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:6px;}
+.case-result-row .case-label{font-size:12px;font-weight:500;color:var(--text-secondary);min-width:110px;flex-shrink:0;}
+.case-result-row .case-value{font-family:monospace;font-size:13px;word-break:break-all;flex:1;color:var(--text-primary);}
+.case-result-row .case-copy{padding:2px 6px;font-size:10px;border:1px solid var(--border);border-radius:3px;background:var(--bg-secondary);color:var(--text-muted);cursor:pointer;flex-shrink:0;opacity:0;transition:opacity .15s;}
+.case-result-row:hover .case-copy{opacity:1;}
+
+/* Color copy buttons */
+.color-val-wrap{position:relative;display:inline-block;}
+.color-val-wrap .cp-btn{
+  position:absolute;top:-2px;right:-28px;padding:1px 5px;font-size:10px;
+  background:var(--bg-secondary);border:1px solid var(--border);border-radius:3px;
+  color:var(--text-muted);cursor:pointer;opacity:0;transition:opacity .15s;
+}
+.color-val-wrap:hover .cp-btn{opacity:1;}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="header">
+    <h1><span>Dev</span>Toolbox</h1>
+    <span class="version">v2.0.0</span>
+  </header>
+  <div id="body">
+    <nav id="sidebar">
+      <div class="search-box"><input type="text" id="searchInput" placeholder="搜索工具..." /></div>
+      <div id="navList"></div>
+    </nav>
+    <main id="content"></main>
+  </div>
+  <footer id="footer">
+    <span>DevToolbox v2.0.0</span>
+    <span>25 开发工具 | 纯前端本地运行</span>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.1/marked.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-yaml/4.1.0/js-yaml.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/diff/5.2.0/diff.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql-formatter/4.0.2/sql-formatter.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+<script>
+// ============================================================
+// DevToolbox v2.0.0
+// ============================================================
+
+// ============ UTILITIES ============
+const $ = id => document.getElementById(id);
+const $$ = (sel,ctx) => (ctx||document).querySelectorAll(sel);
+const $q = sel => document.querySelector(sel);
+
+function copyText(text){
+  navigator.clipboard.writeText(text).then(()=>showToast('已复制')).catch(()=>{
+    const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);
+    ta.select();document.execCommand('copy');document.body.removeChild(ta);showToast('已复制');
+  });
+}
+
+function showToast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(t._hid);t._hid=setTimeout(()=>t.classList.remove('show'),1800);}
+
+function safeBtoa(str){try{return btoa(encodeURIComponent(str).replace(/%([0-9A-F]{2})/g,(_,p)=>String.fromCharCode('0x'+p)))}catch(e){return null}}
+function safeAtob(str){try{return decodeURIComponent(atob(str).split('').map(c=>'%'+('00'+c.charCodeAt(0).toString(16)).slice(-2)).join(''))}catch(e){return null}}
+function base64UrlDecode(str){try{return safeAtob(str.replace(/-/g,'+').replace(/_/g,'/').padEnd(str.length+(4-str.length%4)%4,'='))}catch(e){return null}}
+
+function debounce(fn,ms){let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>fn(...a),ms)}}
+
+function escapeHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML;}
+function unescapeHtml(s){const d=document.createElement('div');d.innerHTML=s;return d.textContent;}
+
+function detectColorFormat(s){
+  s=s.trim();
+  if(/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(s))return'hex';
+  if(/^rgb\s*\(/i.test(s))return'rgb';
+  if(/^rgba\s*\(/i.test(s))return'rgba';
+  if(/^hsl\s*\(/i.test(s))return'hsl';
+  if(/^hsla\s*\(/i.test(s))return'hsla';
+  return'unknown';
+}
+function hexToRgb(hex){
+  hex=hex.replace('#','');
+  if(hex.length===3)hex=hex.split('').map(c=>c+c).join('');
+  const n=parseInt(hex,16);
+  if(isNaN(n))return null;
+  return {r:(n>>16)&255,g:(n>>8)&255,b:n&255};
+}
+function rgbToHex(r,g,b){return'#'+[r,g,b].map(v=>Math.round(v).toString(16).padStart(2,'0')).join('');}
+function rgbToHsl(r,g,b){
+  r/=255;g/=255;b/=255;
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  let h=0,s=0,l=(mx+mn)/2;
+  if(d){
+    s=l>0.5?d/(2-mx-mn):d/(mx+mn);
+    const rr=((mx-r)/6+d/2)/d,gg=((mx-g)/6+d/2)/d,bb=((mx-b)/6+d/2)/d;
+    h= r===mx?bb-gg: g===mx?1/3+rr-bb: 2/3+gg-rr;
+    if(h<0)h+=1;if(h>1)h-=1;
+  }
+  return{h:Math.round(h*360),s:Math.round(s*100),l:Math.round(l*100)};
+}
+function hslToRgb(h,s,l){
+  h/=360;s/=100;l/=100;
+  if(s===0)return{r:Math.round(l*255),g:Math.round(l*255),b:Math.round(l*255)};
+  const hue2rgb=(p,q,t)=>{if(t<0)t+=1;if(t>1)t-=1;if(t<1/6)return p+(q-p)*6*t;if(t<1/2)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;};
+  const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;
+  return{
+    r:Math.round(hue2rgb(p,q,h+1/3)*255),
+    g:Math.round(hue2rgb(p,q,h)*255),
+    b:Math.round(hue2rgb(p,q,h-1/3)*255)
+  };
+}
+
+const LOREM='Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.';
+
+// Global state
+let currentTool = null;
+
+// ============ CATEGORIES ============
+const CATEGORY_LABELS = {
+  encoders: '编码/解码',
+  generators: '生成器',
+  formatters: '格式化',
+  converters: '转换器',
+  utilities: '验证与工具'
+};
+const CATEGORY_ORDER = ['encoders','generators','formatters','converters','utilities'];
+
+// ============ FAVORITES ============
+function getFavorites(){
+  try{return JSON.parse(localStorage.getItem('devtoolbox_favorites')||'[]');}catch(e){return[];}
+}
+function setFavorites(favs){localStorage.setItem('devtoolbox_favorites',JSON.stringify(favs));}
+function isFavorite(id){return getFavorites().includes(id);}
+function toggleFavorite(id){
+  let favs=getFavorites();
+  if(favs.includes(id))favs=favs.filter(f=>f!==id);
+  else favs.push(id);
+  setFavorites(favs);
+  renderNav();
+}
+
+// ============ TOOL DEFINITIONS ============
+const TOOLS = [
+  // Encoders
+  {id:'base64',name:'Base64编解码',category:'encoders',icon:'\u{1F510}',desc:'Base64编码与解码（支持UTF-8）'},
+  {id:'url',name:'URL编解码',category:'encoders',icon:'\u{1F517}',desc:'URL编码与解码'},
+  {id:'html',name:'HTML实体编解码',category:'encoders',icon:'\u{1F310}',desc:'HTML实体编码与解码'},
+  {id:'escape',name:'字符串转义/反转义',category:'encoders',icon:'\u{2194}️',desc:'转义和反转义特殊字符'},
+
+  // Generators
+  {id:'uuid',name:'UUID生成器',category:'generators',icon:'\u{1F511}',desc:'生成UUID v1/v4'},
+  {id:'password',name:'密码生成器',category:'generators',icon:'\u{1F6E1}️',desc:'生成随机安全密码'},
+  {id:'lorem',name:'Lorem Ipsum生成器',category:'generators',icon:'\u{1F4C4}',desc:'生成Lorem Ipsum占位文本'},
+  {id:'qr',name:'二维码生成',category:'generators',icon:'\u{1F4F1}',desc:'根据文本生成二维码'},
+
+  // Formatters
+  {id:'json',name:'JSON格式化/验证',category:'formatters',icon:'\u{1F4CB}',desc:'格式化、验证和压缩JSON数据'},
+  {id:'yaml',name:'YAML↔JSON互转',category:'formatters',icon:'\u{1F504}',desc:'YAML与JSON格式相互转换'},
+  {id:'sql',name:'SQL格式化',category:'formatters',icon:'\u{1F5C4}',desc:'格式化SQL语句'},
+  {id:'minify',name:'代码压缩',category:'formatters',icon:'\u{1F4E6}',desc:'压缩JavaScript和CSS代码'},
+  {id:'md',name:'Markdown预览',category:'formatters',icon:'\u{1F4DD}',desc:'实时渲染Markdown内容'},
+
+  // Converters
+  {id:'color',name:'颜色格式转换',category:'converters',icon:'\u{1F3A8}',desc:'HEX/RGB/HSL颜色互转'},
+  {id:'ts',name:'时间戳转换',category:'converters',icon:'\u{23F0}',desc:'Unix时间戳与日期互转'},
+  {id:'numBase',name:'进制转换',category:'converters',icon:'\u{1F522}',desc:'二进制/八进制/十进制/十六进制互转'},
+  {id:'case',name:'文本大小写转换',category:'converters',icon:'\u{1F1E6}\u{1F1FA}',desc:'各种文本大小写格式转换'},
+
+  // Utilities
+  {id:'regex',name:'正则测试器',category:'utilities',icon:'\u{1F50D}',desc:'正则表达式实时匹配测试'},
+  {id:'jwt',name:'JWT调试器',category:'utilities',icon:'\u{1F194}',desc:'解码JWT Token的Header和Payload'},
+  {id:'hash',name:'哈希生成',category:'utilities',icon:'\u{1F512}',desc:'生成MD5/SHA1/SHA256/SHA512哈希'},
+  {id:'diff',name:'文本Diff对比',category:'utilities',icon:'\u{1F4CA}',desc:'对比两段文本的差异'},
+  {id:'urlParser',name:'URL解析器',category:'utilities',icon:'\u{1F310}',desc:'解析URL的各组成部分'},
+  {id:'charCount',name:'字符计数器',category:'utilities',icon:'\u{1F4C8}',desc:'实时统计字符组成'},
+  {id:'stats',name:'文本统计',category:'utilities',icon:'\u{1F4CA}',desc:'统计字数、行数、字符数等'},
+  {id:'sort',name:'文本去重排序',category:'utilities',icon:'\u{2702}️',desc:'文本行去重并排序'}
+];
+
+// ============ TOOL RENDERERS ============
+const TOOL_HTML = {
+  json(){
+    return `
+    <div class="tool-header">
+      <h2>JSON格式化/验证</h2>
+      <p class="tool-desc">格式化、验证和压缩JSON数据</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入JSON</label></div>
+        <textarea id="json-input" class="code-input tall" placeholder='{"name": "DevToolbox", "version": "2.0.0"}' spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doJSON('format')">\u{1F4CB} 格式化</button>
+        <button class="btn" onclick="doJSON('minify')">\u{1F5D1} 压缩</button>
+        <button class="btn" onclick="doJSON('validate')">✔️ 验证</button>
+        <button class="btn" onclick="doJSON('escape')">\u{1F512} 转义JSON</button>
+        <button class="btn" onclick="$('json-input').value='';$('json-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('json-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="json-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  yaml(){
+    return `
+    <div class="tool-header">
+      <h2>YAML↔JSON互转</h2>
+      <p class="tool-desc">YAML与JSON格式相互转换</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入内容</label></div>
+        <textarea id="yaml-input" class="code-input tall" placeholder="输入YAML或JSON..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doYAML('tojson')">→ JSON</button>
+        <button class="btn" onclick="doYAML('toyaml')">→ YAML</button>
+        <button class="btn" onclick="$('yaml-input').value='';$('yaml-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('yaml-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="yaml-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  base64(){
+    return `
+    <div class="tool-header">
+      <h2>Base64编解码</h2>
+      <p class="tool-desc">Base64编码与解码（支持UTF-8）</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="b64-input" class="code-input tall" placeholder="输入要编码或解码的文本..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doBase64('encode')">\u{1F511} 编码</button>
+        <button class="btn" onclick="doBase64('decode')">\u{1F50D} 解码</button>
+        <button class="btn" onclick="$('b64-input').value='';$('b64-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('b64-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="b64-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  url(){
+    return `
+    <div class="tool-header">
+      <h2>URL编解码</h2>
+      <p class="tool-desc">URL编码与解码</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="url-input" class="code-input" placeholder="输入URL或文本..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doURL('encode')">\u{1F511} 编码</button>
+        <button class="btn" onclick="doURL('decode')">\u{1F50D} 解码</button>
+        <button class="btn" onclick="doURL('encodeComponent')">\u{1F4DD} 全编码</button>
+        <button class="btn" onclick="$('url-input').value='';$('url-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('url-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="url-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  jwt(){
+    return `
+    <div class="tool-header">
+      <h2>JWT调试器</h2>
+      <p class="tool-desc">解码JWT Token的Header和Payload</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入JWT Token</label></div>
+        <textarea id="jwt-input" class="code-input" placeholder="粘贴JWT Token..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doJWT()">\u{1F50D} 解码</button>
+        <button class="btn" onclick="$('jwt-input').value='';clearJWT()">\u{1F5D1} 清空</button>
+      </div>
+      <div id="jwt-header-section" class="input-section" style="display:none">
+        <div class="label-row"><label>Header <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted)">(点击复制)</span></label></div>
+        <div class="output-wrap"><button class="copy-btn" onclick="copyText($('jwt-header').textContent)">\u{1F4CB} 复制</button><div id="jwt-header" class="output-area"></div></div>
+      </div>
+      <div id="jwt-payload-section" class="input-section" style="display:none">
+        <div class="label-row"><label>Payload <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted)">(点击复制)</span></label></div>
+        <div class="output-wrap"><button class="copy-btn" onclick="copyText($('jwt-payload').textContent)">\u{1F4CB} 复制</button><div id="jwt-payload" class="output-area"></div></div>
+      </div>
+      <div id="jwt-signature-section" class="input-section" style="display:none">
+        <div class="label-row"><label>Signature</label></div>
+        <div class="output-wrap"><button class="copy-btn" onclick="copyText($('jwt-signature').textContent)">\u{1F4CB} 复制</button><div id="jwt-signature" class="output-area" style="min-height:40px"></div></div>
+      </div>
+    </div>`;
+  },
+  regex(){
+    return `
+    <div class="tool-header">
+      <h2>正则测试器</h2>
+      <p class="tool-desc">正则表达式实时匹配测试</p>
+    </div>
+    <div class="tool-body">
+      <div class="two-col">
+        <div class="input-section">
+          <div class="label-row"><label>正则表达式</label></div>
+          <input id="regex-pattern" class="code-input" style="padding:8px 12px;resize:none;min-height:auto" placeholder="例如: \\\\d+" />
+        </div>
+        <div class="input-section">
+          <div class="label-row"><label>标志 flags</label></div>
+          <input id="regex-flags" class="code-input" style="padding:8px 12px;resize:none;min-height:auto" placeholder="gim" value="gm" />
+        </div>
+      </div>
+      <div class="input-section">
+        <div class="label-row"><label>测试文本</label></div>
+        <textarea id="regex-input" class="code-input tall" placeholder="输入测试文本..." spellcheck="false">Hello 123 World 456 Test 789</textarea>
+      </div>
+      <div class="action-bar">
+        <span id="regex-info" style="font-size:13px;color:var(--text-secondary);align-self:center"></span>
+        <button class="btn btn-sm" onclick="$('regex-output').innerHTML=escapeHtml($('regex-input').value);updateRegex()">\u{1F504} 重置</button>
+      </div>
+      <div class="input-section">
+        <div class="label-row"><label>匹配结果</label></div>
+        <div class="output-wrap">
+          <button class="copy-btn" onclick="copyText($('regex-output').textContent)">\u{1F4CB} 复制</button>
+          <div id="regex-output" class="output-area" style="max-height:300px"></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  diff(){
+    return `
+    <div class="tool-header">
+      <h2>文本Diff对比</h2>
+      <p class="tool-desc">对比两段文本的差异</p>
+    </div>
+    <div class="tool-body">
+      <div class="two-col">
+        <div class="input-section">
+          <div class="label-row"><label>原始文本 (A)</label></div>
+          <textarea id="diff-input-a" class="code-input tall" placeholder="原始文本..." spellcheck="false"></textarea>
+        </div>
+        <div class="input-section">
+          <div class="label-row"><label>修改文本 (B)</label></div>
+          <textarea id="diff-input-b" class="code-input tall" placeholder="修改文本..." spellcheck="false"></textarea>
+        </div>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doDiff()">\u{1F50D} 比较差异</button>
+        <button class="btn" onclick="$('diff-input-a').value='';$('diff-input-b').value='';$('diff-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="input-section">
+        <div class="label-row"><label>差异结果</label></div>
+        <div class="output-wrap">
+          <button class="copy-btn" onclick="copyText($('diff-output').textContent)">\u{1F4CB} 复制</button>
+          <div id="diff-output" class="output-area diff-view" style="max-height:450px"><span class="empty-hint">等待输入...</span></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  sql(){
+    return `
+    <div class="tool-header">
+      <h2>SQL格式化</h2>
+      <p class="tool-desc">格式化SQL语句</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入SQL</label></div>
+        <textarea id="sql-input" class="code-input tall" placeholder="SELECT * FROM users WHERE id = 1" spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doSQL()">\u{1F4CB} 格式化</button>
+        <button class="btn" onclick="$('sql-input').value='';$('sql-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('sql-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="sql-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  ts(){
+    return `
+    <div class="tool-header">
+      <h2>时间戳转换</h2>
+      <p class="tool-desc">Unix时间戳与日期互转</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>Unix时间戳（秒）</label></div>
+        <input id="ts-unix" class="code-input" style="padding:8px 12px;resize:none;min-height:auto" placeholder="例如: 1700000000" />
+        <div class="action-bar" style="margin-top:4px">
+          <button class="btn btn-primary btn-sm" onclick="tsUnixToDate()">→ 转为日期</button>
+          <button class="btn btn-sm" onclick="$('ts-unix').value=Math.floor(Date.now()/1000);tsUnixToDate()">\u{23F0} 当前时间戳</button>
+        </div>
+      </div>
+      <div class="input-section">
+        <div class="label-row"><label>日期时间</label></div>
+        <input id="ts-date" class="code-input" style="padding:8px 12px;resize:none;min-height:auto" type="datetime-local" />
+        <div class="action-bar" style="margin-top:4px">
+          <button class="btn btn-primary btn-sm" onclick="tsDateToUnix()">→ 转为时间戳</button>
+          <button class="btn btn-sm" onclick="tsNow()">\u{1F550} 当前时间</button>
+        </div>
+      </div>
+      <div class="stats-grid" id="ts-results" style="margin-top:8px">
+        <div class="stat-card"><div class="stat-value" id="ts-rfc">-</div><div class="stat-label">RFC 2822</div></div>
+        <div class="stat-card"><div class="stat-value" id="ts-iso">-</div><div class="stat-label">ISO 8601</div></div>
+        <div class="stat-card"><div class="stat-value" id="ts-local">-</div><div class="stat-label">本地时间</div></div>
+        <div class="stat-card"><div class="stat-value" id="ts-utc">-</div><div class="stat-label">UTC 时间</div></div>
+      </div>
+    </div>`;
+  },
+  uuid(){
+    return `
+    <div class="tool-header">
+      <h2>UUID生成器</h2>
+      <p class="tool-desc">生成UUID v1/v4</p>
+    </div>
+    <div class="tool-body">
+      <div class="options-row">
+        <label>版本：
+          <select id="uuid-version">
+            <option value="v4">UUID v4（随机）</option>
+            <option value="v1">UUID v1（时间戳）</option>
+          </select>
+        </label>
+        <label>数量：
+          <select id="uuid-count">
+            <option value="1">1 个</option>
+            <option value="5">5 个</option>
+            <option value="10">10 个</option>
+            <option value="20">20 个</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" onclick="doUUID()">\u{1F511} 生成</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('uuid-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="uuid-output" class="output-area"><span class="empty-hint">点击生成获取UUID</span></div>
+      </div>
+    </div>`;
+  },
+  html(){
+    return `
+    <div class="tool-header">
+      <h2>HTML实体编解码</h2>
+      <p class="tool-desc">HTML实体编码与解码</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="html-input" class="code-input tall" placeholder='输入文本或HTML...' spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doHTML('encode')">\u{1F511} 编码</button>
+        <button class="btn" onclick="doHTML('decode')">\u{1F50D} 解码</button>
+        <button class="btn" onclick="$('html-input').value='';$('html-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('html-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="html-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  md(){
+    return `
+    <div class="tool-header">
+      <h2>Markdown预览</h2>
+      <p class="tool-desc">实时渲染Markdown内容</p>
+    </div>
+    <div class="tool-body">
+      <div class="two-col">
+        <div class="input-section">
+          <div class="label-row"><label>Markdown</label></div>
+          <textarea id="md-input" class="code-input tall" placeholder="# 标题&#10;输入Markdown..." spellcheck="false"># Hello DevToolbox\n\n输入 **Markdown** 内容，右侧实时预览。\n\n- 支持 **粗体**、*斜体*\n- 支持 \`代码\`\n- 支持 [链接](https://example.com)\n</textarea>
+        </div>
+        <div class="input-section">
+          <div class="label-row"><label>预览 <span style="font-weight:400;text-transform:none;letter-spacing:0"><button class="btn btn-sm" onclick="copyMDHtml()" style="margin-left:6px">\u{1F4CB} 复制HTML</button></span></label></div>
+          <div id="md-output" class="preview-box"></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  color(){
+    return `
+    <div class="tool-header">
+      <h2>颜色格式转换</h2>
+      <p class="tool-desc">HEX/RGB/HSL颜色互转，带颜色预览</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入颜色</label></div>
+        <div style="display:flex;gap:8px">
+          <input id="color-input" class="code-input" style="flex:1;padding:8px 12px;resize:none;min-height:auto" placeholder="#ff6600 或 rgb(255,102,0) 或 hsl(24,100%,50%)" />
+          <input id="color-picker" type="color" value="#ff6600" style="width:40px;height:38px;border:1px solid var(--border);border-radius:var(--radius);background:none;cursor:pointer;padding:2px" />
+        </div>
+        <div class="action-bar" style="margin-top:4px">
+          <button class="btn btn-primary btn-sm" onclick="doColor()">\u{1F504} 转换</button>
+        </div>
+      </div>
+      <div id="color-preview-area" style="display:none">
+        <div style="display:flex;gap:16px;align-items:center;padding:12px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);margin-top:4px">
+          <div id="color-swatch" class="color-preview"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;flex:1">
+            <div><div style="font-size:11px;color:var(--text-muted)">HEX</div><div class="color-val-wrap"><span id="color-hex" style="font-family:monospace;font-size:14px">-</span><button class="cp-btn" onclick="copyText($('color-hex').textContent)">\u{1F4CB}</button></div></div>
+            <div><div style="font-size:11px;color:var(--text-muted)">RGB</div><div class="color-val-wrap"><span id="color-rgb" style="font-family:monospace;font-size:14px">-</span><button class="cp-btn" onclick="copyText($('color-rgb').textContent)">\u{1F4CB}</button></div></div>
+            <div><div style="font-size:11px;color:var(--text-muted)">HSL</div><div class="color-val-wrap"><span id="color-hsl" style="font-family:monospace;font-size:14px">-</span><button class="cp-btn" onclick="copyText($('color-hsl').textContent)">\u{1F4CB}</button></div></div>
+          </div>
+        </div>
+        <div class="color-swatches" id="color-shades"></div>
+      </div>
+    </div>`;
+  },
+  minify(){
+    return `
+    <div class="tool-header">
+      <h2>代码压缩</h2>
+      <p class="tool-desc">压缩JavaScript和CSS代码</p>
+    </div>
+    <div class="tool-body">
+      <div class="options-row">
+        <label>语言：
+          <select id="minify-type">
+            <option value="js">JavaScript</option>
+            <option value="css">CSS</option>
+          </select>
+        </label>
+      </div>
+      <div class="input-section">
+        <div class="label-row"><label>输入代码</label></div>
+        <textarea id="minify-input" class="code-input tall" placeholder="输入要压缩的代码..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doMinify()">\u{1F4E6} 压缩</button>
+        <button class="btn" onclick="$('minify-input').value='';$('minify-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>';$('minify-stats').textContent=''">\u{1F5D1} 清空</button>
+      </div>
+      <div class="input-section">
+        <div class="label-row"><label>压缩结果 <span id="minify-stats" style="color:var(--text-muted);font-weight:400;text-transform:none;letter-spacing:0"></span></label></div>
+        <div class="output-wrap">
+          <button class="copy-btn" onclick="copyText($('minify-output').textContent)">\u{1F4CB} 复制</button>
+          <div id="minify-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  escape(){
+    return `
+    <div class="tool-header">
+      <h2>字符串转义/反转义</h2>
+      <p class="tool-desc">转义和反转义特殊字符</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="escape-input" class="code-input tall" placeholder='包含特殊字符的文本...' spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doEscape('escape')">\u{1F511} 转义</button>
+        <button class="btn" onclick="doEscape('unescape')">\u{1F50D} 反转义</button>
+        <button class="btn" onclick="doEscape('jsonEscape')">\u{1F4CB} JSON转义</button>
+        <button class="btn" onclick="doEscape('jsonUnescape')">\u{1F4CB} JSON反转义</button>
+        <button class="btn" onclick="$('escape-input').value='';$('escape-output').innerHTML='<span class=\\'empty-hint\\'>等待输入...</span>'">\u{1F5D1} 清空</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('escape-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="escape-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  stats(){
+    return `
+    <div class="tool-header">
+      <h2>文本统计</h2>
+      <p class="tool-desc">统计字数、行数、字符数等</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="stats-input" class="code-input tall" placeholder="输入要统计的文本..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-sm" onclick="copyText($('stats-input').value)">\u{1F4CB} 复制原文</button>
+        <button class="btn btn-sm" onclick="$('stats-input').value='';updateStats()">\u{1F5D1} 清空</button>
+      </div>
+      <div id="stats-results" class="stats-grid" style="margin-top:4px">
+        <div class="stat-card"><div class="stat-value" id="stat-chars">0</div><div class="stat-label">字符数</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-chars-ns">0</div><div class="stat-label">不含空格</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-words">0</div><div class="stat-label">单词数</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-lines">0</div><div class="stat-label">行数</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-paras">0</div><div class="stat-label">段落数</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-bytes">0</div><div class="stat-label">字节数</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-cjk">0</div><div class="stat-label">中文字符</div></div>
+        <div class="stat-card"><div class="stat-value" id="stat-spaces">0</div><div class="stat-label">空格数</div></div>
+      </div>
+    </div>`;
+  },
+  hash(){
+    return `
+    <div class="tool-header">
+      <h2>哈希生成</h2>
+      <p class="tool-desc">生成MD5/SHA1/SHA256/SHA512哈希值</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="hash-input" class="code-input tall" placeholder="输入要计算哈希的文本..." spellcheck="false"></textarea>
+      </div>
+      <div id="hash-results">
+        <div class="hash-row"><div class="hash-label">MD5</div><div id="hash-md5" class="hash-value">-<button class="copy-hash-btn" onclick="if($('hash-md5').textContent!=='-')copyText($('hash-md5').textContent);else showToast('暂无哈希值')">\u{1F4CB}</button></div></div>
+        <div class="hash-row"><div class="hash-label">SHA1</div><div id="hash-sha1" class="hash-value">-<button class="copy-hash-btn" onclick="if($('hash-sha1').textContent!=='-'&&$('hash-sha1').textContent!=='库未加载')copyText($('hash-sha1').textContent)">\u{1F4CB}</button></div></div>
+        <div class="hash-row"><div class="hash-label">SHA256</div><div id="hash-sha256" class="hash-value">-<button class="copy-hash-btn" onclick="copyText($('hash-sha256').textContent)">\u{1F4CB}</button></div></div>
+        <div class="hash-row"><div class="hash-label">SHA512</div><div id="hash-sha512" class="hash-value">-<button class="copy-hash-btn" onclick="copyText($('hash-sha512').textContent)">\u{1F4CB}</button></div></div>
+      </div>
+    </div>`;
+  },
+  qr(){
+    return `
+    <div class="tool-header">
+      <h2>二维码生成</h2>
+      <p class="tool-desc">根据文本或链接生成二维码</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入内容</label></div>
+        <textarea id="qr-input" class="code-input" placeholder="输入文本或URL..." spellcheck="false">https://github.com</textarea>
+      </div>
+      <div class="options-row">
+        <label>尺寸：
+          <select id="qr-size">
+            <option value="3">小</option>
+            <option value="5" selected>中</option>
+            <option value="8">大</option>
+            <option value="10">特大</option>
+          </select>
+        </label>
+        <button class="btn btn-primary" onclick="doQR()">\u{1F4F1} 生成二维码</button>
+        <button class="btn" onclick="downloadQR()">\u{1F4E5} 下载PNG</button>
+      </div>
+      <div class="qr-container" id="qr-output">
+        <span style="color:var(--text-muted)">点击生成按钮显示二维码</span>
+      </div>
+    </div>`;
+  },
+  sort(){
+    return `
+    <div class="tool-header">
+      <h2>文本去重排序</h2>
+      <p class="tool-desc">文本行去重并排序（每行一条）</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本（每行一条）</label></div>
+        <textarea id="sort-input" class="code-input tall" placeholder="banana&#10;apple&#10;cherry&#10;banana" spellcheck="false"></textarea>
+      </div>
+      <div class="options-row">
+        <label>排序：
+          <select id="sort-order">
+            <option value="asc">升序 A-Z</option>
+            <option value="desc">降序 Z-A</option>
+            <option value="asc-num">升序（数字）</option>
+            <option value="desc-num">降序（数字）</option>
+            <option value="none">不排序</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="sort-trim" checked /> 去除首尾空格</label>
+        <label><input type="checkbox" id="sort-empty" checked /> 忽略空行</label>
+        <label><input type="checkbox" id="sort-unique" checked /> 去重</label>
+        <button class="btn btn-primary" onclick="doSort()">\u{1F500} 执行</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('sort-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="sort-output" class="output-area"><span class="empty-hint">等待输入...</span></div>
+      </div>
+    </div>`;
+  },
+  lorem(){
+    return `
+    <div class="tool-header">
+      <h2>Lorem Ipsum生成器</h2>
+      <p class="tool-desc">生成Lorem Ipsum占位文本</p>
+    </div>
+    <div class="tool-body">
+      <div class="options-row">
+        <label>生成类型：
+          <select id="lorem-type">
+            <option value="paragraphs">段落</option>
+            <option value="sentences">句子</option>
+            <option value="words">单词</option>
+          </select>
+        </label>
+        <label>数量：
+          <input type="number" id="lorem-count" value="3" min="1" max="50" style="width:70px" />
+        </label>
+        <button class="btn btn-primary" onclick="doLorem()">\u{1F4C4} 生成</button>
+        <button class="btn" onclick="copyText($('lorem-output').textContent)">\u{1F4CB} 复制</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('lorem-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="lorem-output" class="output-area"><span class="empty-hint">点击生成获取文本</span></div>
+      </div>
+    </div>`;
+  },
+  // ---- NEW TOOLS ----
+  password(){
+    return `
+    <div class="tool-header">
+      <h2>密码生成器</h2>
+      <p class="tool-desc">生成随机安全密码</p>
+    </div>
+    <div class="tool-body">
+      <div class="options-row">
+        <label>长度：
+          <input type="number" id="pw-length" value="16" min="4" max="128" style="width:70px" />
+        </label>
+        <label><input type="checkbox" id="pw-upper" checked /> A-Z</label>
+        <label><input type="checkbox" id="pw-lower" checked /> a-z</label>
+        <label><input type="checkbox" id="pw-digits" checked /> 0-9</label>
+        <label><input type="checkbox" id="pw-symbols" checked /> !@#$%</label>
+        <button class="btn btn-primary" onclick="doPassword()">\u{1F511} 生成</button>
+      </div>
+      <div class="output-wrap">
+        <button class="copy-btn" onclick="copyText($('pw-output').textContent)">\u{1F4CB} 复制</button>
+        <div id="pw-output" class="output-area" style="font-size:18px;text-align:center;min-height:60px;display:flex;align-items:center;justify-content:center"><span class="empty-hint">点击生成获取密码</span></div>
+      </div>
+      <div id="pw-strength-area" style="display:none">
+        <div class="pw-strength-bar"><div class="pw-fill" id="pw-strength-fill" style="width:0%"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin-top:4px">
+          <span id="pw-strength-label">强度: -</span>
+          <span id="pw-entropy-label">熵: - bits</span>
+        </div>
+      </div>
+      <div class="action-bar">
+        <label style="font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:6px">
+          排除相似字符 (il1Lo0O): <input type="checkbox" id="pw-no-similar" />
+        </label>
+        <label style="font-size:13px;color:var(--text-secondary);display:flex;align-items:center;gap:6px">
+          至少包含每种字符: <input type="checkbox" id="pw-each" checked />
+        </label>
+      </div>
+    </div>`;
+  },
+  numBase(){
+    return `
+    <div class="tool-header">
+      <h2>进制转换</h2>
+      <p class="tool-desc">二进制/八进制/十进制/十六进制互转</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入数字</label></div>
+        <div style="display:flex;gap:8px">
+          <input id="numbase-input" class="code-input" style="flex:1;padding:8px 12px;resize:none;min-height:auto" placeholder="输入数字..." />
+          <select id="numbase-from" style="width:110px;padding:8px;background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);color:var(--text-primary);font-size:13px;outline:none;">
+            <option value="2">二进制</option>
+            <option value="8">八进制</option>
+            <option value="10" selected>十进制</option>
+            <option value="16">十六进制</option>
+          </select>
+        </div>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doNumBase()">\u{1F504} 转换</button>
+        <button class="btn" onclick="$('numbase-input').value='';clearNumBase()">\u{1F5D1} 清空</button>
+      </div>
+      <div id="numbase-results" style="display:none;margin-top:4px">
+        <div class="base-grid">
+          <div class="base-row"><span class="base-label">二进制</span><span class="base-value" id="numbase-bin">-</span></div>
+          <div class="base-row"><span class="base-label">三进制</span><span class="base-value" id="numbase-3">-</span></div>
+          <div class="base-row"><span class="base-label">四进制</span><span class="base-value" id="numbase-4">-</span></div>
+          <div class="base-row"><span class="base-label">五进制</span><span class="base-value" id="numbase-5">-</span></div>
+          <div class="base-row"><span class="base-label">六进制</span><span class="base-value" id="numbase-6">-</span></div>
+          <div class="base-row"><span class="base-label">七进制</span><span class="base-value" id="numbase-7">-</span></div>
+          <div class="base-row"><span class="base-label">八进制</span><span class="base-value" id="numbase-oct">-</span></div>
+          <div class="base-row"><span class="base-label">九进制</span><span class="base-value" id="numbase-9">-</span></div>
+          <div class="base-row"><span class="base-label">十进制</span><span class="base-value" id="numbase-dec">-</span></div>
+          <div class="base-row"><span class="base-label">十一进制</span><span class="base-value" id="numbase-11">-</span></div>
+          <div class="base-row"><span class="base-label">十二进制</span><span class="base-value" id="numbase-12">-</span></div>
+          <div class="base-row"><span class="base-label">十六进制</span><span class="base-value" id="numbase-hex">-</span></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  case(){
+    return `
+    <div class="tool-header">
+      <h2>文本大小写转换</h2>
+      <p class="tool-desc">各种文本大小写格式转换</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本</label></div>
+        <textarea id="case-input" class="code-input tall" placeholder="输入要转换的文本..." spellcheck="false">hello world example text</textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary btn-sm" onclick="doCase()">\u{1F504} 全部转换</button>
+        <button class="btn btn-sm" onclick="copyText(document.getElementById('case-input').value);showToast('已复制原文')">\u{1F4CB} 复制原文</button>
+      </div>
+      <div id="case-results" style="margin-top:4px">
+        <div class="case-result-row"><span class="case-label">UPPER CASE</span><span class="case-value" id="case-upper">-</span><button class="case-copy" onclick="copyText($('case-upper').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">lower case</span><span class="case-value" id="case-lower">-</span><button class="case-copy" onclick="copyText($('case-lower').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">Title Case</span><span class="case-value" id="case-title">-</span><button class="case-copy" onclick="copyText($('case-title').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">Sentence case</span><span class="case-value" id="case-sentence">-</span><button class="case-copy" onclick="copyText($('case-sentence').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">camelCase</span><span class="case-value" id="case-camel">-</span><button class="case-copy" onclick="copyText($('case-camel').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">PascalCase</span><span class="case-value" id="case-pascal">-</span><button class="case-copy" onclick="copyText($('case-pascal').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">snake_case</span><span class="case-value" id="case-snake">-</span><button class="case-copy" onclick="copyText($('case-snake').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">kebab-case</span><span class="case-value" id="case-kebab">-</span><button class="case-copy" onclick="copyText($('case-kebab').textContent)">\u{1F4CB}</button></div>
+        <div class="case-result-row"><span class="case-label">CONSTANT_CASE</span><span class="case-value" id="case-constant">-</span><button class="case-copy" onclick="copyText($('case-constant').textContent)">\u{1F4CB}</button></div>
+      </div>
+    </div>`;
+  },
+  urlParser(){
+    return `
+    <div class="tool-header">
+      <h2>URL解析器</h2>
+      <p class="tool-desc">解析URL的各组成部分</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入URL</label></div>
+        <input id="urlparser-input" class="code-input" style="padding:8px 12px;resize:none;min-height:auto" placeholder="https://example.com:8080/path?query=value#hash" value="https://example.com:8080/path/to/page?name=DevToolbox&version=2.0.0#section" />
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="doURLParser()">\u{1F50D} 解析</button>
+        <button class="btn" onclick="$('urlparser-input').value='';clearURLParser()">\u{1F5D1} 清空</button>
+      </div>
+      <div id="urlparser-results" class="url-parse-result" style="display:none">
+        <div id="urlparser-fields" style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden"></div>
+        <div style="margin-top:10px">
+          <div class="label-row"><label>查询参数</label></div>
+          <div id="urlparser-params" style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:var(--radius);overflow:auto;margin-top:4px;"></div>
+        </div>
+      </div>
+    </div>`;
+  },
+  charCount(){
+    return `
+    <div class="tool-header">
+      <h2>字符计数器</h2>
+      <p class="tool-desc">实时统计字符组成详情</p>
+    </div>
+    <div class="tool-body">
+      <div class="input-section">
+        <div class="label-row"><label>输入文本 <span id="charcount-total" style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--text-muted)">0 字符</span></label></div>
+        <textarea id="charcount-input" class="code-input tall" placeholder="输入要统计的文本..." spellcheck="false"></textarea>
+      </div>
+      <div class="action-bar">
+        <button class="btn btn-sm" onclick="copyText($('charcount-input').value)">\u{1F4CB} 复制原文</button>
+        <button class="btn btn-sm" onclick="$('charcount-input').value='';updateCharCount()">\u{1F5D1} 清空</button>
+      </div>
+      <div id="charcount-results" class="stats-grid" style="margin-top:4px">
+        <div class="stat-card"><div class="stat-value" id="cc-total">0</div><div class="stat-label">总字符</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-letters">0</div><div class="stat-label">字母</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-digits">0</div><div class="stat-label">数字</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-spaces">0</div><div class="stat-label">空白</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-cjk">0</div><div class="stat-label">中文</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-punct">0</div><div class="stat-label">标点</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-symbols">0</div><div class="stat-label">符号</div></div>
+        <div class="stat-card"><div class="stat-value" id="cc-unique">0</div><div class="stat-label">唯一字符</div></div>
+      </div>
+    </div>`;
+  }
+};
+
+// ============ TOOL INITIALIZERS ============
+function initJSON(){}
+function initYAML(){}
+function initBase64(){}
+function initURL(){}
+function initJWT(){}
+
+function initRegex(){
+  const update=debounce(updateRegex,200);
+  $('regex-pattern').addEventListener('input',update);
+  $('regex-flags').addEventListener('input',update);
+  $('regex-input').addEventListener('input',update);
+  setTimeout(updateRegex,100);
+}
+
+function initDiff(){}
+function initSQL(){}
+function initTS(){}
+function initUUID(){}
+function initHTML(){}
+
+function initMD(){
+  const update=debounce(updateMD,200);
+  $('md-input').addEventListener('input',update);
+  setTimeout(updateMD,100);
+}
+
+function initColor(){
+  $('color-input').addEventListener('input',()=>{if($('color-input').value.trim())doColor()});
+  $('color-picker').addEventListener('input',()=>{$('color-input').value=$('color-picker').value;doColor()});
+}
+
+function initMinify(){}
+function initEscape(){}
+
+function initStats(){
+  const update=debounce(updateStats,200);
+  $('stats-input').addEventListener('input',update);
+}
+
+function initHash(){
+  const update=debounce(updateHash,200);
+  $('hash-input').addEventListener('input',update);
+}
+
+function initQR(){}
+function initSort(){}
+function initLorem(){}
+function initPassword(){}
+function initNumBase(){}
+function initCase(){}
+function initURLParser(){}
+
+function initCharCount(){
+  const update=debounce(updateCharCount,200);
+  $('charcount-input').addEventListener('input',update);
+}
+
+const INIT_MAP = {
+  json:initJSON,yaml:initYAML,base64:initBase64,url:initURL,jwt:initJWT,
+  regex:initRegex,diff:initDiff,sql:initSQL,ts:initTS,uuid:initUUID,
+  html:initHTML,md:initMD,color:initColor,minify:initMinify,escape:initEscape,
+  stats:initStats,hash:initHash,qr:initQR,sort:initSort,lorem:initLorem,
+  password:initPassword,numBase:initNumBase,case:initCase,urlParser:initURLParser,
+  charCount:initCharCount
+};
+
+// ============ NAVIGATION ============
+function createNavItem(tool){
+  const div=document.createElement('div');
+  div.className='nav-item';
+  div.dataset.tool=tool.id;
+  const fav=isFavorite(tool.id);
+  div.innerHTML='<span class="nav-icon">'+tool.icon+'</span><span class="nav-label">'+tool.name+'</span><span class="star-btn'+(fav?' active':'')+'" data-tool-id="'+tool.id+'">'+(fav?'★':'☆')+'</span>';
+  div.addEventListener('click',(e)=>{
+    if(e.target.classList.contains('star-btn'))return;
+    switchTool(tool.id);
+  });
+  const star=div.querySelector('.star-btn');
+  star.addEventListener('click',(e)=>{
+    e.stopPropagation();
+    toggleFavorite(tool.id);
+  });
+  return div;
+}
+
+function renderNav(){
+  const list=$('navList');
+  const searchVal=$('searchInput').value;
+  list.innerHTML='';
+
+  const favs=getFavorites();
+
+  // Favorites section
+  const favTools=TOOLS.filter(t=>favs.includes(t.id));
+  if(favTools.length>0){
+    const hdr=document.createElement('div');
+    hdr.className='nav-category';
+    hdr.textContent='⭐ 收藏';
+    list.appendChild(hdr);
+    favTools.forEach(t=>{
+      list.appendChild(createNavItem(t));
+    });
+  }
+
+  // Category sections
+  CATEGORY_ORDER.forEach(catKey=>{
+    const tools=TOOLS.filter(t=>t.category===catKey && !favs.includes(t.id));
+    if(tools.length===0)return;
+    const hdr=document.createElement('div');
+    hdr.className='nav-category';
+    hdr.dataset.category=catKey;
+    hdr.textContent=CATEGORY_LABELS[catKey];
+    list.appendChild(hdr);
+    tools.forEach(t=>{
+      list.appendChild(createNavItem(t));
+    });
+  });
+
+  // Restore search filter
+  if(searchVal){
+    $('searchInput').value=searchVal;
+    applySearch(searchVal);
+  }
+
+  // Restore active tool
+  if(currentTool){
+    const active=list.querySelector(`.nav-item[data-tool="${currentTool}"]`);
+    if(active)active.classList.add('active');
+  }else if(TOOLS.length>0){
+    const first=list.querySelector('.nav-item');
+    if(first)switchTool(first.dataset.tool);
+  }
+}
+
+function renderPanels(){
+  const content=$('content');
+  TOOLS.forEach((t,i)=>{
+    const panel=document.createElement('div');
+    panel.className='tool-panel'+(i===0?' active':'');
+    panel.id='panel-'+t.id;
+    panel.innerHTML=TOOL_HTML[t.id]();
+    content.appendChild(panel);
+  });
+}
+
+function switchTool(id){
+  $$('.tool-panel').forEach(p=>p.classList.remove('active'));
+  const panel=$('panel-'+id);
+  if(panel)panel.classList.add('active');
+  $$('.nav-item').forEach(n=>n.classList.toggle('active',n.dataset.tool===id));
+  currentTool=id;
+}
+
+// ============ SEARCH ============
+function applySearch(q){
+  const items=$$('.nav-item');
+  const categories=$$('.nav-category');
+  let visible=0;
+  items.forEach(item=>{
+    const label=item.querySelector('.nav-label').textContent.toLowerCase();
+    const match=!q||label.includes(q);
+    item.style.display=match?'':'none';
+    if(match)visible++;
+  });
+
+  // Hide categories with no visible items
+  categories.forEach(cat=>{
+    let next=cat.nextElementSibling;
+    let hasVisible=false;
+    while(next && !next.classList.contains('nav-category')){
+      if(next.classList.contains('nav-item') && next.style.display!=='none'){
+        hasVisible=true;
+        break;
+      }
+      next=next.nextElementSibling;
+    }
+    cat.style.display=hasVisible?'':'none';
+  });
+
+  const empty=list.querySelector('.nav-empty');
+  if(visible===0){
+    if(!empty){const e=document.createElement('div');e.className='nav-empty';e.textContent='未找到匹配的工具';list.appendChild(e);}
+  }else if(empty)empty.remove();
+
+  // Switch to first visible if current is hidden
+  if(visible>0){
+    const active=$q('.nav-item.active');
+    if(!active||active.style.display==='none'){
+      const first=document.querySelector('.nav-item:not([style*="none"])');
+      if(first)switchTool(first.dataset.tool);
+    }
+  }
+}
+
+let list; // reference for search
+
+function initSearch(){
+  list=$('navList');
+  $('searchInput').addEventListener('input',function(){
+    applySearch(this.value.toLowerCase().trim());
+  });
+}
+
+// ============ TOOL FUNCTIONS ============
+
+// ---- JSON ----
+function doJSON(action){
+  const input=$('json-input').value.trim();
+  const out=$('json-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入JSON</span>';return;}
+  try{
+    if(action==='validate'){
+      JSON.parse(input);
+      out.innerHTML='<span style="color:var(--success)">✔️ 有效的JSON</span>';
+      return;
+    }
+    const parsed=JSON.parse(input);
+    if(action==='format')out.textContent=JSON.stringify(parsed,null,2);
+    else if(action==='minify')out.textContent=JSON.stringify(parsed);
+    else if(action==='escape')out.textContent=JSON.stringify(input);
+    if(typeof hljs!=='undefined')hljs.highlightElement(out);
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ JSON解析错误: '+escapeHtml(e.message)+'</span>';
+  }
+}
+
+// ---- YAML ----
+function doYAML(dir){
+  const input=$('yaml-input').value.trim();
+  const out=$('yaml-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入内容</span>';return;}
+  try{
+    if(dir==='tojson'){
+      const obj=jsyaml.load(input);
+      out.textContent=JSON.stringify(obj,null,2);
+    }else{
+      const obj=JSON.parse(input);
+      out.textContent=jsyaml.dump(obj,{indent:2});
+    }
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ 转换错误: '+escapeHtml(e.message)+'</span>';
+  }
+}
+
+// ---- Base64 ----
+function doBase64(dir){
+  const input=$('b64-input').value;
+  const out=$('b64-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入文本</span>';return;}
+  if(dir==='encode'){
+    const r=safeBtoa(input);
+    if(r===null)out.innerHTML='<span style="color:var(--danger)">❌ 编码失败: 包含无法编码的字符</span>';
+    else out.textContent=r;
+  }else{
+    const r=safeAtob(input.trim());
+    if(r===null)out.innerHTML='<span style="color:var(--danger)">❌ 解码失败: 无效的Base64</span>';
+    else out.textContent=r;
+  }
+}
+
+// ---- URL ----
+function doURL(mode){
+  const input=$('url-input').value;
+  const out=$('url-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入文本</span>';return;}
+  try{
+    if(mode==='encode')out.textContent=encodeURI(input);
+    else if(mode==='encodeComponent')out.textContent=encodeURIComponent(input);
+    else out.textContent=decodeURIComponent(input);
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ '+(mode==='decode'?'解码':'编码')+'错误: '+escapeHtml(e.message)+'</span>';
+  }
+}
+
+// ---- JWT ----
+function doJWT(){
+  const token=$('jwt-input').value.trim();
+  if(!token){clearJWT();return;}
+  const parts=token.split('.');
+  if(parts.length!==3){
+    showToast('无效的JWT格式');
+    return;
+  }
+  const header=base64UrlDecode(parts[0]);
+  const payload=base64UrlDecode(parts[1]);
+  if(!header||!payload){showToast('Base64解码失败');return;}
+  try{
+    const hObj=JSON.parse(header);
+    const pObj=JSON.parse(payload);
+    $('jwt-header').textContent=JSON.stringify(hObj,null,2);
+    $('jwt-payload').textContent=JSON.stringify(pObj,null,2);
+    $('jwt-signature').textContent=parts[2].substring(0,32)+'...';
+    $('jwt-header-section').style.display='block';
+    $('jwt-payload-section').style.display='block';
+    $('jwt-signature-section').style.display='block';
+  }catch(e){
+    showToast('JWT解码失败: '+e.message);
+  }
+}
+function clearJWT(){
+  ['jwt-header-section','jwt-payload-section','jwt-signature-section'].forEach(id=>$(id).style.display='none');
+}
+
+// ---- Regex ----
+function updateRegex(){
+  const pattern=$('regex-pattern').value;
+  const flags=$('regex-flags').value;
+  const text=$('regex-input').value;
+  const out=$('regex-output');
+  const info=$('regex-info');
+  if(!pattern){out.textContent=text||'';info.textContent='';return;}
+  try{
+    const re=new RegExp(pattern,flags);
+    const matches=[...text.matchAll(re)];
+    if(matches.length===0){
+      out.innerHTML=escapeHtml(text);
+      info.textContent='❌ 无匹配';
+      return;
+    }
+    let last=0,html='';
+    for(const m of matches){
+      const idx=m.index;
+      if(idx>last)html+=escapeHtml(text.substring(last,idx));
+      html+='<mark style="background:rgba(88,166,255,.3);color:var(--text-primary);border-radius:2px">'+escapeHtml(m[0])+'</mark>';
+      last=idx+m[0].length;
+    }
+    if(last<text.length)html+=escapeHtml(text.substring(last));
+    out.innerHTML=html;
+    info.textContent='✅ 找到 '+matches.length+' 个匹配';
+  }catch(e){
+    out.textContent=text;
+    info.textContent='⚠️ '+escapeHtml(e.message);
+  }
+}
+
+// ---- Diff ----
+function doDiff(){
+  const a=$('diff-input-a').value;
+  const b=$('diff-input-b').value;
+  const out=$('diff-output');
+  if(typeof Diff==='undefined'){out.innerHTML='<span style="color:var(--danger)">Diff库未加载</span>';return;}
+  if(!a&&!b){out.innerHTML='<span class="empty-hint">请输入要比较的文本</span>';return;}
+  const changes=Diff.diffLines(a,b);
+  let html='';
+  changes.forEach(part=>{
+    if(part.added)html+=part.value.split('\n').filter(l=>l).map(l=>'<div class="diff-line diff-added">+ '+escapeHtml(l)+'</div>').join('');
+    else if(part.removed)html+=part.value.split('\n').filter(l=>l).map(l=>'<div class="diff-line diff-removed">- '+escapeHtml(l)+'</div>').join('');
+    else html+=part.value.split('\n').filter(l=>l).map(l=>'<div class="diff-line">  '+escapeHtml(l)+'</div>').join('');
+  });
+  out.innerHTML=html||'<span class="empty-hint">无差异</span>';
+}
+
+// ---- SQL ----
+function doSQL(){
+  const input=$('sql-input').value.trim();
+  const out=$('sql-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入SQL</span>';return;}
+  try{
+    let formatted;
+    if(typeof SqlFormatter!=='undefined')formatted=SqlFormatter.format(input);
+    else if(typeof sqlFormatter!=='undefined')formatted=sqlFormatter.format(input);
+    else{
+      formatted=input.replace(/\b(SELECT|FROM|WHERE|AND|OR|ORDER BY|GROUP BY|HAVING|JOIN|LEFT JOIN|INNER JOIN|RIGHT JOIN|ON|INSERT INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|ALTER|DROP|INDEX|UNION|LIMIT|OFFSET)\b/gi,m=>'\n'+m);
+    }
+    out.textContent=formatted;
+    if(typeof hljs!=='undefined')hljs.highlightElement(out);
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ 格式化错误: '+escapeHtml(e.message)+'</span>';
+  }
+}
+
+// ---- Timestamp ----
+function tsUnixToDate(){
+  const val=parseInt($('ts-unix').value);
+  if(isNaN(val)){showToast('请输入有效的时间戳');return;}
+  const d=new Date(val*1000);
+  updateTSDisplay(d);
+}
+function tsDateToUnix(){
+  const val=$('ts-date').value;
+  if(!val){showToast('请选择日期时间');return;}
+  const d=new Date(val);
+  if(isNaN(d.getTime())){showToast('无效日期');return;}
+  $('ts-unix').value=Math.floor(d.getTime()/1000);
+  updateTSDisplay(d);
+}
+function tsNow(){
+  const d=new Date();
+  $('ts-unix').value=Math.floor(d.getTime()/1000);
+  $('ts-date').value=d.toISOString().slice(0,16);
+  updateTSDisplay(d);
+}
+function updateTSDisplay(d){
+  $('ts-rfc').textContent=d.toUTCString().replace('GMT','UTC');
+  $('ts-iso').textContent=d.toISOString();
+  $('ts-local').textContent=d.toLocaleString();
+  $('ts-utc').textContent=d.toUTCString();
+  const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),da=String(d.getDate()).padStart(2,'0');
+  const h=String(d.getHours()).padStart(2,'0'),mi=String(d.getMinutes()).padStart(2,'0');
+  $('ts-date').value=y+'-'+m+'-'+da+'T'+h+':'+mi;
+}
+
+// ---- UUID ----
+function doUUID(){
+  const version=$('uuid-version').value;
+  const count=parseInt($('uuid-count').value);
+  const out=$('uuid-output');
+  const uuids=[];
+  for(let i=0;i<count;i++){
+    if(version==='v4')uuids.push(generateUUIDv4());
+    else uuids.push(generateUUIDv1());
+  }
+  out.textContent=uuids.join('\n');
+  showToast('已生成 '+count+' 个UUID');
+}
+function generateUUIDv4(){
+  if(crypto.randomUUID)return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{
+    const r=Math.random()*16|0;
+    return (c==='x'?r:(r&0x3|0x8)).toString(16);
+  });
+}
+function generateUUIDv1(){
+  const d=Date.now();
+  const t=d.toString(16).padStart(12,'0');
+  const r=Math.random().toString(16).substring(2,10);
+  const clock=Math.floor(Math.random()*16383).toString(16).padStart(4,'0');
+  const node=Math.random().toString(16).substring(2,14);
+  return t.substring(0,8)+'-'+t.substring(8,12)+'-1'+t.substring(12,15)+'-'+clock.substring(0,2)+'-'+clock.substring(2,4)+r.substring(0,4)+node.substring(0,6);
+}
+
+// ---- HTML entities ----
+function doHTML(dir){
+  const input=$('html-input').value;
+  const out=$('html-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入文本</span>';return;}
+  if(dir==='encode')out.textContent=escapeHtml(input);
+  else out.textContent=unescapeHtml(input);
+}
+
+// ---- Markdown ----
+function updateMD(){
+  const input=$('md-input').value;
+  const out=$('md-output');
+  if(typeof marked==='undefined'){out.innerHTML='<span style="color:var(--danger)">Markdown库未加载</span>';return;}
+  try{
+    out.innerHTML=marked.parse(input);
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ 渲染错误: '+escapeHtml(e.message)+'</span>';
+  }
+}
+function copyMDHtml(){
+  const html=$('md-output').innerHTML;
+  if(html&&html!=='<span style="color:var(--danger)">Markdown库未加载</span>'){
+    copyText(html);
+  }
+}
+
+// ---- Color ----
+function doColor(){
+  const input=$('color-input').value.trim();
+  const swatch=$('color-swatch');
+  if(!input)return;
+  let r,g,b;
+  const fmt=detectColorFormat(input);
+  if(fmt==='hex'){
+    const rgb=hexToRgb(input);
+    if(!rgb){showToast('无效的十六进制颜色');return;}
+    r=rgb.r;g=rgb.g;b=rgb.b;
+  }else if(fmt==='rgb'||fmt==='rgba'){
+    const m=input.match(/([\d.]+)/g);
+    if(!m||m.length<3){showToast('无效的RGB颜色');return;}
+    r=parseInt(m[0]);g=parseInt(m[1]);b=parseInt(m[2]);
+  }else if(fmt==='hsl'||fmt==='hsla'){
+    const m=input.match(/([\d.]+)/g);
+    if(!m||m.length<3){showToast('无效的HSL颜色');return;}
+    const rgb=hslToRgb(parseFloat(m[0]),parseFloat(m[1]),parseFloat(m[2]));
+    r=rgb.r;g=rgb.g;b=rgb.b;
+  }else{
+    const test='#'+input;
+    const rgb=hexToRgb(test);
+    if(rgb){r=rgb.r;g=rgb.g;b=rgb.b;}
+    else{showToast('无法识别的颜色格式');return;}
+  }
+  const hex=rgbToHex(r,g,b);
+  const hsl=rgbToHsl(r,g,b);
+  swatch.style.background=hex;
+  $('color-hex').textContent=hex.toUpperCase();
+  $('color-rgb').textContent='rgb('+r+', '+g+', '+b+')';
+  $('color-hsl').textContent='hsl('+hsl.h+', '+hsl.s+'%, '+hsl.l+'%)';
+  $('color-picker').value=hex;
+  $('color-preview-area').style.display='block';
+  // Generate shades
+  const shades=$('color-shades');
+  shades.innerHTML='';
+  for(let i=0;i<11;i++){
+    const p=i/10;
+    const shade='hsl('+hsl.h+', '+hsl.s+'%, '+Math.round(hsl.l*(1-p)+50*p)+'%)';
+    const sw=document.createElement('div');
+    sw.className='color-swatch';
+    sw.style.background=shade;
+    sw.title=shade;
+    sw.addEventListener('click',()=>{$('color-input').value=shade;doColor()});
+    shades.appendChild(sw);
+  }
+}
+
+// ---- Minify ----
+function doMinify(){
+  const type=$('minify-type').value;
+  const input=$('minify-input').value;
+  const out=$('minify-output');
+  const stats=$('minify-stats');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入代码</span>';return;}
+  const original=input.length;
+  let result;
+  if(type==='js'){
+    result=input
+      .replace(/\/\/.*$/gm,'')
+      .replace(/\/\*[\s\S]*?\*\//g,'')
+      .replace(/\s+/g,' ')
+      .replace(/\s*([{}();,:=+\-*/%<>!&|^~])\s*/g,'$1')
+      .replace(/\s+(?=[.\d\w])|(?<=[.\d\w])\s+/g,'')
+      .trim();
+  }else{
+    result=input
+      .replace(/\/\*[\s\S]*?\*\//g,'')
+      .replace(/\s+/g,' ')
+      .replace(/\s*([{}();,:])\s*/g,'$1')
+      .replace(/;}/g,'}')
+      .trim();
+  }
+  out.textContent=result;
+  const ratio=original>0?((1-result.length/original)*100).toFixed(1):0;
+  stats.textContent='('+original+' → '+result.length+' B, - '+ratio+'%)';
+  showToast('压缩完成: '+original+' → '+result.length+' B');
+}
+
+// ---- Escape ----
+function doEscape(mode){
+  const input=$('escape-input').value;
+  const out=$('escape-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入文本</span>';return;}
+  try{
+    if(mode==='escape')out.textContent=input.replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/"/g,'\\"').replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t');
+    else if(mode==='unescape')out.textContent=input.replace(/\\n/g,'\n').replace(/\\r/g,'\r').replace(/\\t/g,'\t').replace(/\\"/g,'"').replace(/\\'/g,"'").replace(/\\\\/g,'\\');
+    else if(mode==='jsonEscape')out.textContent=JSON.stringify(input);
+    else if(mode==='jsonUnescape'){
+      const trimmed=input.replace(/^"|"$/g,'');
+      out.textContent=JSON.parse('"'+trimmed.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'"');
+    }
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ 错误: '+escapeHtml(e.message)+'</span>';
+  }
+}
+
+// ---- Stats ----
+function updateStats(){
+  const text=$('stats-input').value;
+  $('stat-chars').textContent=text.length;
+  $('stat-chars-ns').textContent=text.replace(/\s/g,'').length;
+  $('stat-words').textContent=text.trim()?text.trim().split(/\s+/).length:0;
+  $('stat-lines').textContent=text?text.split('\n').length:0;
+  $('stat-paras').textContent=text.trim()?text.split(/\n\s*\n/).filter(p=>p.trim()).length:0;
+  $('stat-bytes').textContent=new Blob([text]).size;
+  $('stat-cjk').textContent=(text.match(/[一-鿿㐀-䶿豈-﫿]/g)||[]).length;
+  $('stat-spaces').textContent=(text.match(/\s/g)||[]).length;
+}
+
+// ---- Hash ----
+function updateHash(){
+  const text=$('hash-input').value;
+  if(!text){
+    ['hash-md5','hash-sha1','hash-sha256','hash-sha512'].forEach(id=>$(id).textContent='-');
+    return;
+  }
+  if(typeof CryptoJS==='undefined'){
+    ['hash-md5','hash-sha1','hash-sha256','hash-sha512'].forEach(id=>$(id).textContent='库未加载');
+    return;
+  }
+  $('hash-md5').textContent=CryptoJS.MD5(text).toString();
+  $('hash-sha1').textContent=CryptoJS.SHA1(text).toString();
+  $('hash-sha256').textContent=CryptoJS.SHA256(text).toString();
+  $('hash-sha512').textContent=CryptoJS.SHA512(text).toString();
+}
+
+// ---- QR ----
+let qrCanvas=null;
+function doQR(){
+  const input=$('qr-input').value.trim();
+  const out=$('qr-output');
+  if(!input){showToast('请输入内容');return;}
+  if(typeof qrcode==='undefined'){out.innerHTML='<span style="color:var(--danger)">QR码库未加载</span>';return;}
+  const size=parseInt($('qr-size').value);
+  try{
+    const qr=qrcode(0,'M');
+    qr.addData(input);
+    qr.make();
+    const imgHTML=qr.createImgTag(size*2,2);
+    out.innerHTML=imgHTML;
+    const img=out.querySelector('img');
+    if(img){
+      img.style.border='8px solid #fff';
+      img.style.borderRadius='8px';
+      const c=document.createElement('canvas');
+      const sz=img.naturalWidth||img.width||size*22*2;
+      c.width=sz+16;c.height=sz+16;
+      const ctx=c.getContext('2d');
+      ctx.fillStyle='#fff';
+      ctx.fillRect(0,0,c.width,c.height);
+      img.onload=()=>{
+        ctx.drawImage(img,8,8,sz,sz);
+        qrCanvas=c;
+      };
+      if(img.complete){ctx.drawImage(img,8,8,sz,sz);qrCanvas=c;}
+    }
+    showToast('二维码已生成');
+  }catch(e){
+    out.innerHTML='<span style="color:var(--danger)">❌ 生成失败: '+escapeHtml(e.message)+'</span>';
+  }
+}
+function downloadQR(){
+  if(!qrCanvas){showToast('请先生成二维码');return;}
+  const link=document.createElement('a');
+  link.download='qrcode.png';
+  link.href=qrCanvas.toDataURL('image/png');
+  link.click();
+  showToast('已下载');
+}
+
+// ---- Sort ----
+function doSort(){
+  const input=$('sort-input').value;
+  const out=$('sort-output');
+  if(!input){out.innerHTML='<span class="empty-hint">请输入文本</span>';return;}
+  let items=input.split('\n');
+  const trim=$('sort-trim').checked;
+  const skipEmpty=$('sort-empty').checked;
+  const unique=$('sort-unique').checked;
+  const order=$('sort-order').value;
+  if(trim)items=items.map(s=>s.trim());
+  if(skipEmpty)items=items.filter(s=>s);
+  if(unique)items=[...new Set(items)];
+  if(order==='asc')items.sort((a,b)=>a.localeCompare(b));
+  else if(order==='desc')items.sort((a,b)=>b.localeCompare(a));
+  else if(order==='asc-num')items.sort((a,b)=>parseFloat(a)-parseFloat(b));
+  else if(order==='desc-num')items.sort((a,b)=>parseFloat(b)-parseFloat(a));
+  out.textContent=items.join('\n');
+  showToast('处理完成: '+items.length+' 行');
+}
+
+// ---- Lorem ----
+function doLorem(){
+  const type=$('lorem-type').value;
+  const count=parseInt($('lorem-count').value)||3;
+  const out=$('lorem-output');
+  const words=LOREM.replace(/\./g,'').split(' ');
+  const sentences=LOREM.split('. ').map(s=>s.trim()).filter(s=>s);
+  let result='';
+  if(type==='words'){
+    const arr=[];
+    for(let i=0;i<count;i++)arr.push(words[i%words.length]);
+    result=arr.join(' ');
+  }else if(type==='sentences'){
+    const arr=[];
+    for(let i=0;i<count;i++){
+      const idx=i%sentences.length;
+      arr.push(sentences[idx]+(sentences[idx].endsWith('.')?'':'.'));
+    }
+    result=arr.join(' ');
+  }else{
+    const arr=[];
+    for(let i=0;i<count;i++){
+      const p=[];
+      const numSent=3+Math.floor(Math.random()*4);
+      for(let j=0;j<numSent;j++){
+        const idx=(i*7+j)%sentences.length;
+        p.push(sentences[idx]);
+      }
+      arr.push(p.join('. ')+'.');
+    }
+    result=arr.join('\n\n');
+  }
+  out.textContent=result;
+}
+
+// ============ NEW TOOL FUNCTIONS ============
+
+// ---- Password Generator ----
+function doPassword(){
+  const length=parseInt($('pw-length').value)||16;
+  const useUpper=$('pw-upper').checked;
+  const useLower=$('pw-lower').checked;
+  const useDigits=$('pw-digits').checked;
+  const useSymbols=$('pw-symbols').checked;
+  const noSimilar=$('pw-no-similar').checked;
+  const each=$('pw-each').checked;
+
+  if(!useUpper&&!useLower&&!useDigits&&!useSymbols){
+    showToast('请至少选择一种字符类型');
+    return;
+  }
+
+  let chars='';
+  const upper='ABCDEFGHJKLMNPQRSTUVWXYZ'; // without I and O when noSimilar
+  const upperFull='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const lower='abcdefghjkmnpqrstuvwxyz'; // without i,l,o
+  const lowerFull='abcdefghijklmnopqrstuvwxyz';
+  const digits='23456789'; // without 0,1
+  const digitsFull='0123456789';
+  const symbols='!@#$%^&*()_+-=[]{}|;:,.<>?/~';
+
+  if(useUpper) chars+=noSimilar?upper:upperFull;
+  if(useLower) chars+=noSimilar?lower:lowerFull;
+  if(useDigits) chars+=noSimilar?digits:digitsFull;
+  if(useSymbols) chars+=symbols;
+
+  if(chars.length===0){showToast('字符集为空');return;}
+
+  // Generate password
+  let password='';
+  if(each){
+    // Ensure at least one of each selected type
+    const pools=[];
+    if(useUpper) pools.push(noSimilar?upper:upperFull);
+    if(useLower) pools.push(noSimilar?lower:lowerFull);
+    if(useDigits) pools.push(noSimilar?digits:digitsFull);
+    if(useSymbols) pools.push(symbols);
+    pools.forEach(pool=>{
+      password+=pool[Math.floor(Math.random()*pool.length)];
+    });
+    for(let i=password.length;i<length;i++){
+      password+=chars[Math.floor(Math.random()*chars.length)];
+    }
+    // Shuffle
+    password=password.split('').sort(()=>Math.random()-0.5).join('');
+  }else{
+    for(let i=0;i<length;i++){
+      password+=chars[Math.floor(Math.random()*chars.length)];
+    }
+  }
+
+  $('pw-output').textContent=password;
+
+  // Calculate strength
+  let score=0;
+  if(length>=8)score++;
+  if(length>=12)score++;
+  if(length>=16)score++;
+  let types=0;
+  if(useUpper)types++;
+  if(useLower)types++;
+  if(useDigits)types++;
+  if(useSymbols)types++;
+  if(types>=2)score++;
+  if(types>=3)score++;
+  if(types===4)score++;
+
+  const strengthLabels=['极弱','弱','中等','强','很强','极强'];
+  const strengthColors=['#f85149','#d29922','#58a6ff','#3fb950','#3fb950','#56d364'];
+  const idx=Math.min(score,5);
+
+  const fill=$('pw-strength-fill');
+  fill.style.width=((idx+1)*16.6)+'%';
+  fill.style.background=strengthColors[idx];
+  $('pw-strength-label').textContent='强度: '+strengthLabels[idx];
+
+  // Entropy calculation (approximate)
+  let poolSize=0;
+  if(useUpper)poolSize+=noSimilar?upper.length:upperFull.length;
+  if(useLower)poolSize+=noSimilar?lower.length:lowerFull.length;
+  if(useDigits)poolSize+=noSimilar?digits.length:digitsFull.length;
+  if(useSymbols)poolSize+=symbols.length;
+  const entropy=Math.round(length*Math.log2(poolSize));
+  $('pw-entropy-label').textContent='熵: '+entropy+' bits';
+  $('pw-strength-area').style.display='block';
+}
+
+// ---- Number Base Converter ----
+function doNumBase(){
+  const input=$('numbase-input').value.trim();
+  const fromBase=parseInt($('numbase-from').value);
+  if(!input){showToast('请输入数字');return;}
+
+  let decimal;
+  try{
+    decimal=parseInt(input,fromBase);
+    if(isNaN(decimal)){showToast('无效的数字');return;}
+  }catch(e){showToast('无效的数字');return;}
+
+  $('numbase-bin').textContent=decimal.toString(2);
+  $('numbase-3').textContent=decimal.toString(3);
+  $('numbase-4').textContent=decimal.toString(4);
+  $('numbase-5').textContent=decimal.toString(5);
+  $('numbase-6').textContent=decimal.toString(6);
+  $('numbase-7').textContent=decimal.toString(7);
+  $('numbase-oct').textContent=decimal.toString(8);
+  $('numbase-9').textContent=decimal.toString(9);
+  $('numbase-dec').textContent=decimal.toString(10);
+  $('numbase-11').textContent=decimal.toString(11);
+  $('numbase-12').textContent=decimal.toString(12);
+  $('numbase-hex').textContent=decimal.toString(16).toUpperCase();
+  $('numbase-results').style.display='block';
+}
+function clearNumBase(){
+  $('numbase-results').style.display='none';
+}
+
+// ---- Text Case Converter ----
+function doCase(){
+  const input=$('case-input').value;
+  if(!input){showToast('请输入文本');return;}
+
+  // UPPER
+  $('case-upper').textContent=input.toUpperCase();
+  // lower
+  $('case-lower').textContent=input.toLowerCase();
+  // Title Case
+  $('case-title').textContent=input.replace(/\w\S*/g,w=>w.charAt(0).toUpperCase()+w.substring(1).toLowerCase());
+  // Sentence case
+  $('case-sentence').textContent=input.charAt(0).toUpperCase()+input.substring(1).toLowerCase();
+  // camelCase
+  const words=input.match(/[a-zA-Z0-9]+/g)||[];
+  if(words.length>0){
+    $('case-camel').textContent=words[0].toLowerCase()+words.slice(1).map(w=>w.charAt(0).toUpperCase()+w.substring(1).toLowerCase()).join('');
+    // PascalCase
+    $('case-pascal').textContent=words.map(w=>w.charAt(0).toUpperCase()+w.substring(1).toLowerCase()).join('');
+    // snake_case
+    $('case-snake').textContent=words.map(w=>w.toLowerCase()).join('_');
+    // kebab-case
+    $('case-kebab').textContent=words.map(w=>w.toLowerCase()).join('-');
+    // CONSTANT_CASE
+    $('case-constant').textContent=words.map(w=>w.toUpperCase()).join('_');
+  }else{
+    $('case-camel').textContent=input;
+    $('case-pascal').textContent=input;
+    $('case-snake').textContent=input;
+    $('case-kebab').textContent=input;
+    $('case-constant').textContent=input;
+  }
+}
+
+// ---- URL Parser ----
+function doURLParser(){
+  const input=$('urlparser-input').value.trim();
+  if(!input){showToast('请输入URL');return;}
+
+  let url;
+  try{
+    // Add protocol if missing
+    const toParse=input.match(/^[a-zA-Z][a-zA-Z0-9+\-.]*:\/\//)?input:'https://'+input;
+    url=new URL(toParse);
+  }catch(e){
+    showToast('无效的URL: '+e.message);
+    return;
+  }
+
+  const fields=[
+    {key:'协议 (Protocol)',val:url.protocol.replace(':','')},
+    {key:'主机名 (Hostname)',val:url.hostname},
+    {key:'端口 (Port)',val:url.port||'(默认)'},
+    {key:'主机 (Host)',val:url.host},
+    {key:'来源 (Origin)',val:url.origin},
+    {key:'路径 (Pathname)',val:url.pathname},
+    {key:'查询字符串 (Search)',val:url.search||'(无)'},
+    {key:'哈希 (Hash)',val:url.hash||'(无)'},
+    {key:'完整URL (Href)',val:url.href}
+  ];
+
+  const fieldsDiv=$('urlparser-fields');
+  fieldsDiv.innerHTML=fields.map(f=>
+    '<div class="url-field"><span class="url-key">'+escapeHtml(f.key)+'</span><span class="url-val">'+escapeHtml(f.val)+'</span></div>'
+  ).join('');
+
+  // Query params
+  const paramsDiv=$('urlparser-params');
+  const params=new URLSearchParams(url.search);
+  if([...params].length===0){
+    paramsDiv.innerHTML='<div style="color:var(--text-muted);padding:12px;font-size:13px">无查询参数</div>';
+  }else{
+    let tableHTML='<table class="url-params-table"><thead><tr><th>参数名</th><th>值</th></tr></thead><tbody>';
+    for(const [key,val] of params){
+      tableHTML+='<tr><td>'+escapeHtml(key)+'</td><td>'+escapeHtml(val)+'</td></tr>';
+    }
+    tableHTML+='</tbody></table>';
+    paramsDiv.innerHTML=tableHTML;
+  }
+
+  $('urlparser-results').style.display='block';
+}
+function clearURLParser(){
+  $('urlparser-results').style.display='none';
+}
+
+// ---- Character Counter ----
+function updateCharCount(){
+  const text=$('charcount-input').value;
+  $('cc-total').textContent=text.length;
+  $('cc-letters').textContent=(text.match(/[a-zA-Z]/g)||[]).length;
+  $('cc-digits').textContent=(text.match(/[0-9]/g)||[]).length;
+  $('cc-spaces').textContent=(text.match(/\s/g)||[]).length;
+  $('cc-cjk').textContent=(text.match(/[一-鿿㐀-䶿豈-﫿]/g)||[]).length;
+  // Punctuation
+  $('cc-punct').textContent=(text.match(/[!\"#$%&'()*+,\-.\/:;<=>?@[\\\]^_`{|}~　-〿＀-￯]/g)||[]).length;
+  // Symbols (everything else non-whitespace, non-letter, non-digit, non-CJK, non-punct)
+  const letters=$('cc-letters').textContent-0;
+  const digits=$('cc-digits').textContent-0;
+  const spaces=$('cc-spaces').textContent-0;
+  const cjk=$('cc-cjk').textContent-0;
+  const punct=$('cc-punct').textContent-0;
+  $('cc-symbols').textContent=Math.max(0,text.length-letters-digits-spaces-cjk-punct);
+  // Unique characters
+  $('cc-unique').textContent=new Set(text).size;
+  $('charcount-total').textContent=text.length+' 字符';
+}
+
+// ============ INIT ============
+document.addEventListener('DOMContentLoaded',function(){
+  renderNav();
+  renderPanels();
+  initSearch();
+  // Initialize each tool
+  TOOLS.forEach(t=>{
+    const fn=INIT_MAP[t.id];
+    if(fn)setTimeout(()=>fn(),0);
+  });
+  // Show first tool
+  if(TOOLS.length>0)switchTool(TOOLS[0].id);
+});
+</script>
+</body>
+</html>
