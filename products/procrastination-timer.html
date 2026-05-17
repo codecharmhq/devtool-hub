@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="ProcrastiMate — the productivity timer that judges you. Pomodoro-style focus timer with mode selection, progress tracking, and humorous roasts.">
+<meta property="og:title" content="ProcrastiMate — The Productivity Shamer">
+<meta property="og:description" content="A focus timer that roasts you when you procrastinate. Work, study, clean, exercise, or make life decisions.">
 <title>ProcrastiMate — The Productivity Shamer</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
@@ -86,7 +89,38 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:#0d0d0d;color:#ccc;m
 <div class="session-log" id="sessionLog"></div>
 
 <p class="disclaimer">ProcrastiMate is not a substitute for therapy, discipline, or a life coach.<br>It will, however, judge you more harshly than any of those things. $4 well spent.</p>
-<p class="version">ProcrastiMate © 2026 — $4 lifetime · No subscription</p>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="typespeed-pro.html" class="related-card">
+      <span class="related-icon">⚡</span>
+      <span class="related-name">TypeSpeed Pro</span>
+      <span class="related-desc">Code typing speed test</span>
+    </a>
+    <a href="meeting-cost-clock.html" class="related-card">
+      <span class="related-icon">💰</span>
+      <span class="related-name">Meeting Cost Clock</span>
+      <span class="related-desc">Real-time meeting cost tracker</span>
+    </a>
+    <a href="diff-checker.html" class="related-card">
+      <span class="related-icon">📄</span>
+      <span class="related-name">Diff Checker</span>
+      <span class="related-desc">Text comparison tool</span>
+    </a>
+  </div>
+</section>
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: #ccc; }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: #141414; border: 1px solid #1f1f1f; border-radius: 16px; padding: 16px; text-decoration: none; color: #ccc; transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: #a855f7; transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: #555; }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+<footer style="text-align:center;padding:20px;color:#555;font-size:12px;border-top:1px solid #1a1a1a;margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:#a855f7">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 
 <script>
 let currentMode='work';

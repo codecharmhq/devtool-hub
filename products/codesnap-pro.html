@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>CodeSnap Pro — Beautiful Code Screenshot Generator</title>
 <meta name="description" content="Create stunning code screenshots in seconds. 15+ themes, 17+ languages, customizable window controls. Perfect for social media, blogs, and documentation. $4 lifetime access.">
+<meta property="og:title" content="CodeSnap Pro — Beautiful Code Screenshot Generator">
+<meta property="og:description" content="Create stunning code screenshots with 15+ themes and 17+ languages. Perfect for social media, blogs, and documentation.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -842,5 +844,37 @@ function init() {
 
 document.addEventListener('DOMContentLoaded', init);
 </script>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="qr-code-factory.html" class="related-card">
+      <span class="related-icon">📱</span>
+      <span class="related-name">QR Code Factory</span>
+      <span class="related-desc">Custom QR code generator</span>
+    </a>
+    <a href="svg-spark.html" class="related-card">
+      <span class="related-icon">✨</span>
+      <span class="related-name">SVGSpark</span>
+      <span class="related-desc">SVG code editor & optimizer</span>
+    </a>
+    <a href="meme-generator.html" class="related-card">
+      <span class="related-icon">😂</span>
+      <span class="related-name">Meme Generator</span>
+      <span class="related-desc">Create custom memes</span>
+    </a>
+  </div>
+</section>
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--text); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text-dim); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+<footer style="text-align:center;padding:20px;color:var(--text-dim);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 </body>
 </html>

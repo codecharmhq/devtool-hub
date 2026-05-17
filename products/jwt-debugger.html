@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free JWT debugger — decode, inspect, and verify JSON Web Tokens. View header, payload, signature, and expiration details client-side.">
+<meta property="og:title" content="JWT Debugger — Decode, Inspect & Verify JSON Web Tokens">
+<meta property="og:description" content="Decode and inspect JWT tokens in your browser. Header, payload, signature verification — all client-side.">
 <title>JWT Debugger — Decode, Inspect & Verify JSON Web Tokens</title>
 <style>
 :root{--bg:#0a0e17;--surface:#111827;--card:#1a2236;--border:#1e3a5f;--text:#e2e8f0;--text2:#94a3b8;--accent:#8b5cf6;--green:#22c55e;--orange:#f59e0b;--red:#ef4444;--radius:12px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:'Cascadia Code','Fira Code',monospace}
@@ -99,7 +102,38 @@ footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;bor
   </div>
 </div>
 <p class="privacy-note">All decoding happens in your browser. Your JWT tokens are never sent anywhere.</p>
-<footer>JWT Debugger &copy; 2026 — $4 lifetime · No subscription</footer>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="rest-client.html" class="related-card">
+      <span class="related-icon">🔌</span>
+      <span class="related-name">RESTClient</span>
+      <span class="related-desc">Lightweight API testing tool</span>
+    </a>
+    <a href="json-schema-gen.html" class="related-card">
+      <span class="related-icon">📋</span>
+      <span class="related-name">JSON Schema Gen</span>
+      <span class="related-desc">Generate JSON schemas</span>
+    </a>
+    <a href="encryption-toolbox.html" class="related-card">
+      <span class="related-icon">🔒</span>
+      <span class="related-name">Encryption Toolbox</span>
+      <span class="related-desc">AES encryption & hashing</span>
+    </a>
+  </div>
+</section>
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--text); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+<footer style="text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 
 <script>
 const $=id=>document.getElementById(id);

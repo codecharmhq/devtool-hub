@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free client-side image compressor — reduce JPEG, PNG, WebP file sizes without uploading to any server. Quality control and batch processing.">
+<meta property="og:title" content="CompressIO — Client-side Image Compressor">
+<meta property="og:description" content="Compress JPEG, PNG, and WebP images in your browser. No server upload required. Batch processing supported.">
 <title>CompressIO — Client-side Image Compressor</title>
 <style>
 :root {
@@ -127,29 +130,29 @@ input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;appearance:non
 <section class="related-tools">
   <h2>🔗 Related Tools</h2>
   <div class="related-grid">
-    <a href="image-compressor.html" class="related-card">
+    <a href="color-palette-from-image.html" class="related-card">
       <span class="related-icon">🖼️</span>
-      <span class="related-name">Image Compressor</span>
-      <span class="related-desc">Compress images without quality loss</span>
+      <span class="related-name">Color Palette From Image</span>
+      <span class="related-desc">Extract palettes from images</span>
     </a>
     <a href="heic-converter.html" class="related-card">
       <span class="related-icon">🔄</span>
       <span class="related-name">HEIC Converter</span>
       <span class="related-desc">Convert HEIC to JPG/PNG</span>
     </a>
-    <a href="image-watermark.html" class="related-card">
+    <a href="color-contrast-checker.html" class="related-card">
       <span class="related-icon">💧</span>
-      <span class="related-name">Image Watermark</span>
-      <span class="related-desc">Add watermarks to images</span>
+      <span class="related-name">Color Contrast Checker</span>
+      <span class="related-desc">WCAG accessibility checker</span>
     </a>
-    <a href="pdf-toolbox.html" class="related-card">
+    <a href="qr-code-factory.html" class="related-card">
       <span class="related-icon">📄</span>
-      <span class="related-name">PDF Toolbox</span>
-      <span class="related-desc">Merge, split &amp; edit PDFs</span>
+      <span class="related-name">QR Code Factory</span>
+      <span class="related-desc">Custom QR code generator</span>
     </a>
   </div>
 </section>
-<footer>CompressIO &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+<footer style="text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 <script>
 function $(id){return document.getElementById(id)}
 function toast(msg,type){const t=document.createElement('div');t.className='toast';t.style.background=type==='error'?'var(--red)':type==='success'?'var(--green)':'var(--surface)';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2000)}

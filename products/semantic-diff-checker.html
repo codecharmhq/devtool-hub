@@ -4,6 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Free semantic diff checker — compare text with word, character, and sentence-level diff. Side-by-side view, similarity %, export to HTML/Markdown.">
+<meta property="og:title" content="Semantic Diff Checker — Word, Character & Sentence Compare">
+<meta property="og:description" content="Compare text at word, character, line, and sentence level. Similarity %, change stats, and export to HTML/Markdown.">
 <title>Semantic Diff Checker — Word, Character & Sentence Compare</title>
 <style>
 :root {
@@ -86,7 +88,43 @@ footer{text-align:center;padding:24px;color:var(--text2);font-size:13px;border-t
     </div>
   </div>
 </div>
-<footer>Semantic Diff Checker &copy; 2026 — $4 lifetime &middot; No subscription</footer>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="diff-checker.html" class="related-card">
+      <span class="related-icon">🔍</span>
+      <span class="related-name">Diff Checker</span>
+      <span class="related-desc">Compare text differences</span>
+    </a>
+    <a href="csv-json-converter.html" class="related-card">
+      <span class="related-icon">🔣</span>
+      <span class="related-name">CSV ↔ JSON Converter</span>
+      <span class="related-desc">Convert between CSV and JSON</span>
+    </a>
+    <a href="json-schema-gen.html" class="related-card">
+      <span class="related-icon">📋</span>
+      <span class="related-name">JSON Schema Gen</span>
+      <span class="related-desc">Generate JSON schemas</span>
+    </a>
+    <a href="sql-formatter.html" class="related-card">
+      <span class="related-icon">🗄️</span>
+      <span class="related-name">SQL Formatter</span>
+      <span class="related-desc">Format and beautify SQL</span>
+    </a>
+  </div>
+</section>
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--text); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+<footer style="text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 
 <script>
 const $ = id => document.getElementById(id);

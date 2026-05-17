@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free DNS lookup tool — query A, AAAA, CNAME, MX, NS, TXT, SOA records for any domain. Instant results with response times.">
+<meta property="og:title" content="DNSLookup — DNS Record Lookup Tool">
+<meta property="og:description" content="Look up DNS records for any domain. Supports A, AAAA, CNAME, MX, NS, TXT, SOA records.">
 <title>DNSLookup — DNS Record Lookup Tool</title>
 <style>
 :root {
@@ -108,7 +111,38 @@ footer{text-align:center;padding:30px 20px;color:var(--text2);font-size:12px;bor
 
   <div id="results"></div>
 </div>
-<footer>Powered by DevStore &copy; 2026 — $4 lifetime tool</footer>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="sitepulse.html" class="related-card">
+      <span class="related-icon">🌐</span>
+      <span class="related-name">SitePulse</span>
+      <span class="related-desc">Website uptime monitor</span>
+    </a>
+    <a href="cors-auditor.html" class="related-card">
+      <span class="related-icon">🔒</span>
+      <span class="related-name">CORS Auditor</span>
+      <span class="related-desc">Test and debug CORS headers</span>
+    </a>
+    <a href="websocket-studio.html" class="related-card">
+      <span class="related-icon">🔌</span>
+      <span class="related-name">WebSocket Studio</span>
+      <span class="related-desc">WebSocket client & inspector</span>
+    </a>
+  </div>
+</section>
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--text); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+<footer style="text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 <script>
 const API_BASE = 'https://dns.google/resolve';
 const CORS_PROXY = 'https://api.allorigins.win/raw?url=';

@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free Mermaid.js diagram generator — create flowcharts, sequence diagrams, Gantt charts, and more using simple text syntax. Export to PNG/SVG.">
+<meta property="og:title" content="Mermaid Diagram Generator — Flowcharts & Diagrams from Text">
+<meta property="og:description" content="Create beautiful diagrams from text using Mermaid.js. Flowcharts, sequence diagrams, class diagrams, and Gantt charts.">
 <title>Mermaid Diagram Generator</title>
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
 <style>
@@ -416,10 +419,38 @@ body {
   </div>
 </div>
 
-<!-- Footer -->
-<div class="footer">
-  Mermaid Diagram Generator &copy; 2026 &mdash; <strong>$4 lifetime</strong> &middot; No subscription
-</div>
+<section class="related-tools">
+  <h2>🔗 Related Tools</h2>
+  <div class="related-grid">
+    <a href="sql-formatter.html" class="related-card">
+      <span class="related-icon">🗄️</span>
+      <span class="related-name">SQL Formatter</span>
+      <span class="related-desc">Beautify and format SQL</span>
+    </a>
+    <a href="json-schema-gen.html" class="related-card">
+      <span class="related-icon">📋</span>
+      <span class="related-name">JSON Schema Gen</span>
+      <span class="related-desc">Generate JSON schemas</span>
+    </a>
+    <a href="csv-json-converter.html" class="related-card">
+      <span class="related-icon">🔄</span>
+      <span class="related-name">CSV ↔ JSON Converter</span>
+      <span class="related-desc">Convert CSV and JSON</span>
+    </a>
+  </div>
+</section>
+<style>
+.related-tools { max-width: 900px; margin: 40px auto 0; padding: 0 20px; }
+.related-tools h2 { font-size: 18px; margin-bottom: 16px; color: var(--text); }
+.related-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.related-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; text-decoration: none; color: var(--text); transition: all .15s; display: flex; flex-direction: column; gap: 6px; }
+.related-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+.related-icon { font-size: 24px; }
+.related-name { font-weight: 600; font-size: 14px; }
+.related-desc { font-size: 12px; color: var(--text2); }
+@media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
+</style>
+<footer style="text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 
 <!-- Toast -->
 <div class="toast-container"><div class="toast" id="toast"></div></div>

@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Free REST API client — send HTTP requests (GET, POST, PUT, DELETE, PATCH) with custom headers and body. View formatted JSON responses.">
+<meta property="og:title" content="RESTClient — Lightweight API testing tool">
+<meta property="og:description" content="Test REST APIs directly in your browser. Supports GET, POST, PUT, DELETE, PATCH with custom headers and JSON formatting.">
 <title>RESTClient — Lightweight API testing tool</title>
 <style>
 :root {
@@ -142,12 +145,12 @@ footer{text-align:center;padding:24px 20px;color:var(--text2);font-size:12px;bor
 <section class="related-tools">
   <h2>🔗 Related Tools</h2>
   <div class="related-grid">
-    <a href="api-playground.html" class="related-card">
+    <a href="openapi-explorer.html" class="related-card">
       <span class="related-icon">🛠️</span>
       <span class="related-name">API Playground</span>
       <span class="related-desc">Test and debug APIs</span>
     </a>
-    <a href="json-formatter.html" class="related-card">
+    <a href="json-schema-gen.html" class="related-card">
       <span class="related-icon">📋</span>
       <span class="related-name">JSON Formatter</span>
       <span class="related-desc">Format and validate JSON</span>
@@ -157,7 +160,7 @@ footer{text-align:center;padding:24px 20px;color:var(--text2);font-size:12px;bor
       <span class="related-name">JWT Debugger</span>
       <span class="related-desc">Decode and debug JWT tokens</span>
     </a>
-    <a href="url-toolbox.html" class="related-card">
+    <a href="og-debugger.html" class="related-card">
       <span class="related-icon">🔗</span>
       <span class="related-name">URL Toolbox</span>
       <span class="related-desc">URL encoding and parsing tools</span>
@@ -177,7 +180,7 @@ footer{text-align:center;padding:24px 20px;color:var(--text2);font-size:12px;bor
 @media(max-width:500px){.related-grid{grid-template-columns:1fr 1fr}}
 </style>
 
-<footer>RESTClient &copy; 2026 — $4 lifetime · No subscription</footer>
+<footer style="text-align:center;padding:20px;color:var(--text2);font-size:12px;border-top:1px solid var(--border);margin-top:40px"><a href="https://github.com/codecharmhq/devtool-hub" style="color:var(--accent)">DevTool Hub</a> — 30 battle-tested developer tools. One-time purchase, lifetime access.</footer>
 <script>
 const $=id=>document.getElementById(id);
 const method=$('method'),urlInput=$('urlInput'),sendBtn=$('sendBtn');
